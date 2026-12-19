@@ -1,8 +1,26 @@
+# ⚠️ EXPERIMENTAL — NOT FOR PRODUCTION USE ⚠️
+
+> [!CAUTION]
+> **This project is an experiment.** It was designed and built by an AI assistant (Claude) in a
+> single working session, as an exploration of XP, TDD and formal methods applied to messaging health.
+>
+> * **Not production-ready.** No human code review, no security review, no load testing, no
+>   production use. APIs, configuration and wire format may change without notice.
+> * **Not released.** No artifacts are published to Maven Central or anywhere else.
+> * **Tested in a sandbox only.** Integration and chaos tests ran against local RabbitMQ 4.2–4.4
+>   brokers; the GitHub Actions matrix has not proven itself yet.
+> * **Probes travel through real brokers.** Read [SECURITY.md](SECURITY.md) and the
+>   [findings](docs/findings.md) before pointing it at anything that matters.
+>
+> Use it to learn from, to argue with, or as a starting point — at your own risk.
+
+---
+
 # rabbit-pulse
 
-[![ci](https://github.com/OWNER/rabbit-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/rabbit-pulse/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/OWNER/rabbit-pulse/badge)](https://scorecard.dev/viewer/?uri=github.com/OWNER/rabbit-pulse)
-<!-- replace OWNER with the GitHub organisation once the repository is pushed -->
+[![ci](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/weareallamazingpeople/rabbit-pulse/badge)](https://scorecard.dev/viewer/?uri=github.com/weareallamazingpeople/rabbit-pulse)
+![status: experimental](https://img.shields.io/badge/status-experimental-red)
 
 **A functional heartbeat for RabbitMQ 4 messaging topologies** — queues and streams, AMQP 1.0, Spring Boot 4.
 
