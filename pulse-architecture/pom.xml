@@ -4,6 +4,18 @@
   <parent><groupId>io.rabbitpulse</groupId><artifactId>rabbit-pulse-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>pulse-architecture</artifactId>
   <name>pulse-architecture</name>
-  <description>ArchUnit rules enforcing module and package boundaries.</description>
-
+  <description>ArchUnit rules enforcing module and package boundaries (Constitution Art. V).</description>
+  <properties>
+    <jacoco.line.min>0.00</jacoco.line.min>
+    <jacoco.branch.min>0.00</jacoco.branch.min>
+  </properties>
+  <dependencies>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-core</artifactId></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-testkit</artifactId></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-rabbitmq</artifactId></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-spring-boot-starter</artifactId></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-demo</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-autoconfigure</artifactId><scope>test</scope></dependency>
+  </dependencies>
 </project>
