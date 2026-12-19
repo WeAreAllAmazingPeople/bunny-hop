@@ -14,6 +14,10 @@ public record Route(RouteId id, String origin, List<Hop> hops, Duration timeout,
   public static final Duration DEFAULT_LATENCY_SLO = Duration.ofSeconds(1);
 
   public Route {
+    if (id.value().startsWith(Names.RESERVED_PREFIX)) {
+      throw new IllegalArgumentException(
+          "route id '" + id + "' uses the reserved prefix '" + Names.RESERVED_PREFIX + "'");
+    }
     Names.token(origin, "origin service");
     hops = List.copyOf(hops);
     if (hops.isEmpty()) {

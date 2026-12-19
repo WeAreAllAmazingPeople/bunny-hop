@@ -30,6 +30,7 @@ class ProbeTrackerTest {
   @Test
   void lastHopReceiptCompletesWithOriginClockLatencies() {
     CompletableFuture<ProbeOutcome> f = tracker.register(probe, 2);
+    assertThat(tracker.pendingCount()).isEqualTo(1);
     assertThat(tracker.onReceipt(receipt(probe, 0), T0.plusMillis(10)))
         .isEqualTo(ReceiptResult.ACCEPTED);
     assertThat(tracker.onReceipt(receipt(probe, 1), T0.plusMillis(25)))

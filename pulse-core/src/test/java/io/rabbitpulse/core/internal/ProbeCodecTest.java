@@ -52,6 +52,14 @@ class ProbeCodecTest {
   }
 
   @Test
+  void sentAtIsTruncatedToWirePrecisionSoReceiptsMatchTheirProbe() {
+    Envelope precise = Envelope.probe(new RouteId("r"), UUID.randomUUID(), "o",
+        Instant.parse("2026-12-19T04:00:00.123456789Z"), "reply");
+    assertThat(precise.sentAt()).isEqualTo(Instant.parse("2026-12-19T04:00:00.123Z"));
+    assertThat(codec.decode(codec.encode(precise))).isEqualTo(new Decoded.Valid(precise));
+  }
+
+  @Test
   void forwardIncrementsHopAndKeepsIdentity() {
     Envelope next = probe.forward();
     assertThat(next.hop()).isEqualTo(1);
