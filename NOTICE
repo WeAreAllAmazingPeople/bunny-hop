@@ -1,4 +1,4 @@
-rabbit-pulse
+bunny-hop (formerly rabbit-pulse)
 Copyright 2026 Amazing People
 https://github.com/WeAreAllAmazingPeople/rabbit-pulse
 
@@ -11,7 +11,7 @@ This repository is dual-licensed by path:
      - docs/**   (architecture, ADRs, findings, TDD log, supply chain, diagrams)
      - specs/**  (the TLA+ specification of the protocol and its model configurations)
 
-   Attribution: "rabbit-pulse by Amazing People (https://github.com/WeAreAllAmazingPeople/rabbit-pulse), licensed under CC BY 4.0".
+   Attribution: "bunny-hop (formerly rabbit-pulse) by Amazing People (https://github.com/WeAreAllAmazingPeople/rabbit-pulse), licensed under CC BY 4.0".
    Please indicate if you changed the material.
 
 2. Everything else (source code, tests, build files, scripts, workflows):
