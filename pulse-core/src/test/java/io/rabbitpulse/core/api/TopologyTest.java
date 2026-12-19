@@ -44,6 +44,18 @@ class TopologyTest {
     }
 
     @Test
+    void bindingsMustBeCompleteAndConsistentWithTheExchangeType() {
+      assertThatThrownBy(() -> new Endpoint("q", Endpoint.Kind.QUEUE, "x", null, ExchangeType.DEFAULT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> new Endpoint("q", Endpoint.Kind.QUEUE, null, "k", ExchangeType.DEFAULT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> new Endpoint("q", Endpoint.Kind.QUEUE, null, "k", ExchangeType.DIRECT))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> new Endpoint("q", Endpoint.Kind.QUEUE, "x", null, ExchangeType.DIRECT))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void streamKind() {
       assertThat(SHIPPING_S.kind()).isEqualTo(Endpoint.Kind.STREAM);
     }
@@ -137,6 +149,19 @@ class TopologyTest {
     }
 
     @Test
+    void timeoutBoundaries() {
+      var b = Route.named("r").from("a").to(Endpoint.queue("q"), "b");
+      assertThatThrownBy(() -> b.timeout(Duration.ofSeconds(-1)).build())
+          .isInstanceOf(IllegalArgumentException.class);
+      var c = Route.named("r").from("a").to(Endpoint.queue("q"), "b");
+      assertThatThrownBy(() -> c.latencySlo(Duration.ZERO).build())
+          .isInstanceOf(IllegalArgumentException.class);
+      Route equal = Route.named("r").from("a").to(Endpoint.queue("q"), "b")
+          .timeout(Duration.ofSeconds(1)).latencySlo(Duration.ofSeconds(1)).build();
+      assertThat(equal.latencySlo()).isEqualTo(equal.timeout());
+    }
+
+    @Test
     void shadowLaneOnFanoutExchangeIsRefusedBecauseProbesWouldLeakIntoBusinessQueues() {
       Endpoint fan = Endpoint.queue("audit.q").via("events.x", "", ExchangeType.FANOUT);
       assertThatThrownBy(() -> Route.named("r").from("a").to(fan, "b", Lane.SHADOW).build())
@@ -151,6 +176,13 @@ class TopologyTest {
       assertThatThrownBy(() -> new RouteId("has space")).isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> new RouteId("local:x")).isInstanceOf(IllegalArgumentException.class);
       assertThat(new RouteId("order-flow_v2.1").value()).isEqualTo("order-flow_v2.1");
+    }
+
+    @Test
+    void routeIdsWithTheReservedPrefixAreForInternalPathsOnly() {
+      assertThatThrownBy(() -> Route.named("pulse.local.x").from("a").to(Endpoint.queue("q"), "b").build())
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("reserved");
     }
 
     @Test

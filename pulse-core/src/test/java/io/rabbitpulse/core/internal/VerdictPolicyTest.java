@@ -49,6 +49,7 @@ class VerdictPolicyTest {
     assertThat(h.latency()).isEqualTo(Duration.ofMillis(120));
     assertThat(h.checkedAt()).isEqualTo(T);
     assertThat(h.route()).isEqualTo(R);
+    assertThat(h.detail()).isEqualTo("ok in 120 ms");
   }
 
   @Test
@@ -75,6 +76,7 @@ class VerdictPolicyTest {
     assertThat(two.status()).isEqualTo(DOWN);
     assertThat(two.consecutiveFailures()).isEqualTo(2);
     assertThat(two.latency()).isNull();
+    assertThat(two.detail()).isEqualTo("no receipt from hop 1");
     RouteHealth three = policy.next(two, timeout(), SLO, T);
     assertThat(three.status()).isEqualTo(DOWN);
     assertThat(three.consecutiveFailures()).isEqualTo(3);
