@@ -5,5 +5,32 @@
   <artifactId>pulse-spring-boot-starter</artifactId>
   <name>pulse-spring-boot-starter</name>
   <description>Spring Boot auto-configuration: startup, scheduled and on-demand checks.</description>
-
+  <properties>
+    <jacoco.line.min>0.85</jacoco.line.min>
+    <jacoco.branch.min>0.70</jacoco.branch.min>
+  </properties>
+  <dependencies>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-core</artifactId></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-rabbitmq</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-autoconfigure</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-health</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-actuator</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-core</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-configuration-processor</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-testkit</artifactId><scope>test</scope></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths combine.children="append">
+            <path><groupId>org.springframework.boot</groupId><artifactId>spring-boot-configuration-processor</artifactId><version>${spring-boot.version}</version></path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
