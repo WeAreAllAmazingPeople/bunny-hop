@@ -56,10 +56,23 @@ public final class Business {
       this.invoices = businessConnection.publisherBuilder().queue(demo.name("invoices.q")).build();
     }
 
+    /**
+     * Returns once the broker has confirmed both messages. Without confirms, a message on this
+     * connection and a probe on pulse's connection have no defined order in the queue (F-30).
+     */
     void charge(String orderId) {
       byte[] body = orderId.getBytes(StandardCharsets.UTF_8);
-      shipping.publish(shipping.message(body), ctx -> {});
-      invoices.publish(invoices.message(body), ctx -> {});
+      java.util.concurrent.CountDownLatch confirmed = new java.util.concurrent.CountDownLatch(2);
+      shipping.publish(shipping.message(body), ctx -> confirmed.countDown());
+      invoices.publish(invoices.message(body), ctx -> confirmed.countDown());
+      try {
+        if (!confirmed.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+          throw new IllegalStateException("broker did not confirm order " + orderId);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("interrupted while charging " + orderId, e);
+      }
     }
 
     @Override
