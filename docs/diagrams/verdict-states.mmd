@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> UNKNOWN
+  UNKNOWN --> UP: success ≤ SLO
+  UNKNOWN --> DEGRADED: success > SLO / 1st failure
+  UP --> DEGRADED: success > SLO / failure (suspect n/threshold)
+  DEGRADED --> DOWN: failures ≥ threshold
+  DEGRADED --> UP: success ≤ SLO
+  DOWN --> UP: success ≤ SLO
+  UNKNOWN --> DOWN: IN_BAND_UNGUARDED (config error, no damping)

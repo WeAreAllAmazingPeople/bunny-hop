@@ -1,0 +1,12 @@
+flowchart LR
+  subgraph k8s["Kubernetes / VMs"]
+    o1["orders ×N"]; p1["payments ×N"]; s1["shipping ×N"]
+  end
+  subgraph rmq["RabbitMQ 4 cluster"]
+    q1[(payments.q quorum)]; s2[(shipping.s stream)]; q3[(invoices.q quorum)]
+    sh[(pulse.shadow.*)]; lo[(pulse.local.*)]; re[(pulse.reply.* exclusive)]
+  end
+  cfg["shared config<br/>pulse.routes"] --> o1 & p1 & s1
+  o1 & p1 & s1 <-- "business connection" --> rmq
+  o1 & p1 & s1 <-- "pulse-&lt;service&gt; connection" --> rmq
+  prom["Prometheus / alerting"] -- "pulse.route.status, latency" --> o1 & p1 & s1

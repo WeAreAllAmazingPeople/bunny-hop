@@ -42,7 +42,7 @@ sequenceDiagram
   participant P as payments (relay)
   participant S as shipping.s (stream, in-band)
   participant SH as shipping (relay)
-  participant R as pulse.reply.orders.&lt;id&gt;
+  participant R as pulse.reply.orders.{id}
   O->>X: probe(hop 0) key pulse.shadow.payments.q, TTL = timeout, HMAC
   X->>PQ: routed (reserved key never matches business bindings)
   PQ->>P: deliver
@@ -51,7 +51,7 @@ sequenceDiagram
   S->>SH: pulse's own reader (Bloom + property filter)
   SH->>R: receipt(hop 1) = last hop
   R->>O: verdict UP · latencies on origin clock
-  Note over O: no receipt in time → "no receipt from hop 1 (shipping.s → shipping);<br/>last receipt: hop 0 (payments.q → payments)"
+  Note over O: no receipt in time → "no receipt from hop 1 (shipping.s → shipping)<br/>last receipt: hop 0 (payments.q → payments)"
 ```
 
 ## 3. Lanes
