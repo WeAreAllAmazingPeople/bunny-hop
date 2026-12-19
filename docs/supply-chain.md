@@ -19,7 +19,7 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Packaging | not yet | add a release workflow publishing to Maven Central |
 | Pinned-Dependencies | mostly | every action pinned by SHA; Maven wrapper pinned by SHA-256; TLA+ jar by SHA-256. Service images `rabbitmq:4.x` use tags so the matrix can follow patch releases |
 | SAST | ready | `.github/workflows/codeql.yml` (security-and-quality) + Error Prone + SpotBugs |
-| Security-Policy | ready | `SECURITY.md` |
+| Security-Policy | ready | `SECURITY.md` (states plainly that issues will not be fixed) |
 | Signed-Releases | not yet | sign release artifacts and SBOMs (Sigstore) in the future release workflow |
 | Token-Permissions | ready | every workflow defaults to read-only; write scopes only per job where needed |
 | Vulnerabilities | ready | Dependabot alerts + `dependency-review.yml` on PRs |

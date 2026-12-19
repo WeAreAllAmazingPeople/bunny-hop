@@ -1,19 +1,23 @@
-# ⚠️ EXPERIMENTAL — NOT FOR PRODUCTION USE ⚠️
+# ⚠️ EXPERIMENTAL IMPLEMENTATION — NOT FOR PRODUCTION USE ⚠️
 
 > [!CAUTION]
-> **This project is an experiment.** It was designed and built by an AI assistant (Claude) in a
-> single working session, as an exploration of XP, TDD and formal methods applied to messaging health.
+> **rabbit-pulse is an experimental implementation of an architectural idea:** a functional heartbeat
+> that proves messages still get through a RabbitMQ topology. The idea is the point; this code is one
+> attempt at it. It was designed and built by an AI assistant (Claude) in a single working session,
+> as an exploration of XP, TDD and formal methods applied to messaging health.
 >
 > * **Not production-ready.** No human code review, no security review, no load testing, no
 >   production use. APIs, configuration and wire format may change without notice.
+> * **Not maintained.** Security problems will not be fixed; see [SECURITY.md](SECURITY.md).
 > * **Not released.** No artifacts are published to Maven Central or anywhere else.
-> * **Tested in a sandbox only.** Integration and chaos tests ran against local RabbitMQ 4.2–4.4
->   brokers; the GitHub Actions matrix has not proven itself yet.
-> * **Probes travel through real brokers.** Read [SECURITY.md](SECURITY.md) and the
->   [findings](docs/findings.md) before pointing it at anything that matters.
+> * **Verified only by the machine that built it.** Integration and chaos tests ran against local
+>   RabbitMQ 4.2–4.4 brokers in a sandbox.
+> * **Disposable.** The code can be regenerated at any time from the [SPEC](SPEC.md); read the
+>   [findings](docs/findings.md) before relying on anything in it.
 >
 > Use it to learn from, to argue with, or as a starting point — at your own risk.
 > **Noncommercial use only** for the code (see [License](#license)).
+> Not affiliated with or endorsed by Broadcom or the RabbitMQ or Spring projects; see [TRADEMARKS.md](TRADEMARKS.md).
 
 ---
 
@@ -115,3 +119,9 @@ Copyright 2026 Amazing People. Dual-licensed by path, see [NOTICE](NOTICE):
 
 The code is a disposable by-product, regenerable from the SPEC; the SPEC and the way of working are
 the point. See [ADR-0014](docs/adr/0014-licensing.md).
+
+## Trademarks
+RabbitMQ is a trademark of Broadcom, Inc. in the U.S. and other countries. Spring and Spring Boot are
+trademarks of Broadcom Inc. and/or its subsidiaries. Java is a trademark of Oracle and/or its
+affiliates. All other names are the property of their respective owners. This project is independent
+and claims no rights in, nor approval for, any of them. See [TRADEMARKS.md](TRADEMARKS.md).

@@ -1,29 +1,24 @@
 # Security policy
 
-## Supported versions
+rabbit-pulse is an **experimental implementation of an architectural idea**. Its code was generated
+by an AI assistant and has not been reviewed. It is not maintained as a product.
 
-| Version | Supported |
-|---|---|
-| 0.1.x (main) | yes |
+## What happens when a security problem is found
 
-rabbit-pulse is tested against JDK 21, 25 and 27, Spring Boot 4.1 and 4.2, and RabbitMQ 4.3 and 4.4
-(see `.github/workflows/ci.yml`).
+* **No corrective action will be taken.** Vulnerabilities will not be fixed, patched or mitigated.
+  No advisories, CVEs or releases will be issued.
+* **No timeline is promised.** Reports made through responsible disclosure may not be acknowledged
+  or answered, and no disclosure schedule is agreed.
+* **The only possible outcome is that this repository is switched from public to private.**
 
-## Reporting a vulnerability
+## Reporting
 
-**Please do not open a public issue.** Use GitHub's private vulnerability reporting
-(*Security → Report a vulnerability*) on this repository. Include the affected version, a
-description, and steps or a test that reproduces it.
+If you still want to tell us, use GitHub's private vulnerability reporting
+(*Security → Report a vulnerability*) rather than a public issue, so others are not exposed while the
+repository is still public.
 
-We aim to acknowledge a report within 3 working days and to agree on a fix and disclosure date
-within 14 days. Credit is given in the release notes unless you prefer otherwise.
+## If you use this code
 
-## Security-relevant design
-
-* Probes and receipts are HMAC-SHA256 signed with a shared key of at least 32 characters
-  (ADR-0006). Treat `pulse.signing-key` as a secret; never commit it.
-* The library declares only `pulse.*` queues and streams and never consumes a business queue
-  (Constitution I.2, ADR-0003).
-* The actuator endpoints `pulse` (POST runs checks) and `pulsetopology` (reveals topology) should be
-  exposed only on a management port behind authentication.
-* Every build produces a CycloneDX SBOM; the demo serves its own at `/actuator/sbom/application`.
+You use it at your own risk, under the terms in `LICENSE` and `NOTICE`. Do not run it against systems
+that matter. If you build on the idea, write and review your own implementation: the `SPEC.md` is the
+point of this repository, not the code.

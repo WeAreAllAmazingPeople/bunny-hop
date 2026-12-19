@@ -7,7 +7,7 @@ This repository is dual-licensed by path:
 1. Ideas and way of working: Creative Commons Attribution 4.0 International (CC BY 4.0),
    full text in LICENSE-DOCS, https://creativecommons.org/licenses/by/4.0/
      - every Markdown file in the repository root (README, CONSTITUTION, SPEC, TASKS,
-       CONTRIBUTING, SECURITY)
+       CONTRIBUTING, SECURITY, TRADEMARKS)
      - docs/**   (architecture, ADRs, findings, TDD log, supply chain, diagrams)
      - specs/**  (the TLA+ specification of the protocol and its model configurations)
 
@@ -24,3 +24,6 @@ and is experimental and unreviewed (see README). Rights are licensed to the exte
 
 Third-party dependencies keep their own licences; every build lists them in a CycloneDX SBOM
 (target/bom.json).
+
+Trademarks of third parties are used for identification only; see TRADEMARKS.md. No affiliation with
+or endorsement by their owners is claimed.
