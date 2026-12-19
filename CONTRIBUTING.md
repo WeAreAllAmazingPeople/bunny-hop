@@ -8,3 +8,6 @@
 4. Topology changes: regenerate the golden diagrams with
    `./mvnw -pl pulse-demo test -Dtest=TopologyDiagramsTest -Dpulse.golden.update=true`.
 5. Pull requests need one approving review and a green CI matrix.
+6. By contributing you agree that your contribution is licensed under the licence of the path it
+   touches (see `NOTICE`): CC BY 4.0 for documentation, PolyForm Noncommercial 1.0.0 for code, and
+   that Amazing People may also license it commercially.

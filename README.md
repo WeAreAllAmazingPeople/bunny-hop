@@ -13,6 +13,7 @@
 >   [findings](docs/findings.md) before pointing it at anything that matters.
 >
 > Use it to learn from, to argue with, or as a starting point — at your own risk.
+> **Noncommercial use only** for the code (see [License](#license)).
 
 ---
 
@@ -21,6 +22,8 @@
 [![ci](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/weareallamazingpeople/rabbit-pulse/badge)](https://scorecard.dev/viewer/?uri=github.com/weareallamazingpeople/rabbit-pulse)
 ![status: experimental](https://img.shields.io/badge/status-experimental-red)
+![code: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial%201.0.0-blue)
+![docs: CC BY 4.0](https://img.shields.io/badge/docs-CC%20BY%204.0-lightgrey)
 
 **A functional heartbeat for RabbitMQ 4 messaging topologies** — queues and streams, AMQP 1.0, Spring Boot 4.
 
@@ -100,3 +103,15 @@ See [ADR-0012](docs/adr/0012-ci-matrix.md) and [supply chain](docs/supply-chain.
 ## Read more
 [CONSTITUTION](CONSTITUTION.md) · [SPEC](SPEC.md) · [TASKS](TASKS.md) · [Architecture](docs/architecture.md) ·
 [ADRs](docs/adr) · [Supply chain](docs/supply-chain.md) · [Security](SECURITY.md) · [Findings](docs/findings.md) · [TDD log](docs/tdd-log.md) · [TLA+ spec](specs/tla/PulseProtocol.tla)
+
+## License
+Copyright 2026 Amazing People. Dual-licensed by path, see [NOTICE](NOTICE):
+
+* **The ideas and the way of working** (this README, `CONSTITUTION.md`, `SPEC.md`, `TASKS.md`,
+  `docs/`, `specs/`): [CC BY 4.0](LICENSE-DOCS). Share and adapt them, also commercially, with credit:
+  *"rabbit-pulse by Amazing People, CC BY 4.0"*.
+* **The code** (everything else): [PolyForm Noncommercial 1.0.0](LICENSE). Use, change and share it
+  for noncommercial purposes; ask for anything commercial.
+
+The code is a disposable by-product, regenerable from the SPEC; the SPEC and the way of working are
+the point. See [ADR-0014](docs/adr/0014-licensing.md).

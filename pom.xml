@@ -10,6 +10,10 @@
   <packaging>pom</packaging>
   <name>rabbit-pulse</name>
   <description>Functional heartbeat for RabbitMQ 4 topologies (AMQP 1.0, queues and streams)</description>
+  <url>https://github.com/WeAreAllAmazingPeople/rabbit-pulse</url>
+  <organization>
+    <name>Amazing People</name>
+  </organization>
 
   <licenses>
     <license>
