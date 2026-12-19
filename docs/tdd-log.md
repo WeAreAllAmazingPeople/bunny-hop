@@ -19,3 +19,7 @@ compile failure because the production type does not exist yet, then an assertio
 | T15 broker chaos | — (experiments; hypotheses written first) | 5/5 experiments | — |
 | T16 Chaos Monkey | F-15 (startup), F-16 (NPE through proxy) | 1 experiment | state via methods |
 | T17 ArchUnit | fixture `ForbiddenFrameworkUse` → rule reports a violation | 8 rules green on production code | — |
+| T19 visualizer | 60 compile errors; `failedAtHop` 16 compile errors first; PIT 67 % (F-24); frames showed 2 visual defects (F-25) | 32 tests, PIT 95 %, lottie-web plays 130 frames without errors, Mermaid CLI renders | dead branches removed |
+| T20 actuator + golden | 6 compile errors; golden test red until files generated | 16 starter tests; golden diagrams in sync | — |
+| T21 SBOM | `DemoClusterIT` expected 200 from `/actuator/sbom/application`, got 404 | CycloneDX 1.6, 83 components served; aggregate 86 | — |
+| T22 CI | actionlint: `job` context in job-level env (F-23) | actionlint clean; every axis run locally (F-26) | — |

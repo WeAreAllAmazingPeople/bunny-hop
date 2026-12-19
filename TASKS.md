@@ -24,3 +24,7 @@ guardrails green (`mvn verify`), TDD log entry, findings recorded.
 | T16 | Chaos Monkey for Spring Boot experiment: latency assault on business service | demo ITs | scenario 6 |
 | T17 | ArchUnit rules for module/package boundaries | architecture | Article V |
 | T18 | Docs: ADRs, findings, architecture + diagrams, summary, presentation | docs | Article VII |
+| T19 | Topology visualizer: Mermaid, PlantUML, Lottie; per-hop live colouring | visualizer | ADR-0011 |
+| T20 | `/actuator/pulsetopology/{format}` + golden diagrams from `application.yml` | starter, demo | docs never drift |
+| T21 | CycloneDX SBOM per module, aggregate, `/actuator/sbom` | all | ADR-0013 |
+| T22 | CI matrix JDK × Boot × RabbitMQ, mutation, TLA+, SBOM; Scorecard, CodeQL, Dependabot | .github | ADR-0012, ADR-0013 |
