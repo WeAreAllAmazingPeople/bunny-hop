@@ -42,6 +42,8 @@
     <jacoco.branch.min>0.70</jacoco.branch.min>
     <pit.mutation.threshold>0</pit.mutation.threshold>
     <pit.skip>true</pit.skip>
+    <!-- defined even when JaCoCo's agent is not prepared, so every goal can run standalone -->
+    <argLine></argLine>
     <!-- broker integration tests: -Pit -->
     <skipITs>true</skipITs>
   </properties>
@@ -150,6 +152,10 @@
             <timestampedReports>false</timestampedReports>
             <outputFormats><param>HTML</param><param>XML</param></outputFormats>
           </configuration>
+          <executions>
+            <!-- mvn verify -Pmutation: fails the build below pit.mutation.threshold -->
+            <execution><id>pit</id><phase>verify</phase><goals><goal>mutationCoverage</goal></goals></execution>
+          </executions>
         </plugin>
       </plugins>
     </pluginManagement>
