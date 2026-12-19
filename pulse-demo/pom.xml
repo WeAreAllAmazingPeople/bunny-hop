@@ -16,6 +16,8 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
     <dependency><groupId>de.codecentric</groupId><artifactId>chaos-monkey-spring-boot</artifactId></dependency>
+    <!-- Chaos Monkey 4.0 declares Boot 4's split-out rest client as 'provided' (F-15) -->
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-restclient</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-rabbitmq</artifactId><type>test-jar</type><version>${project.version}</version><scope>test</scope></dependency>
   </dependencies>

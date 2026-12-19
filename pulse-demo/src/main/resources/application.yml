@@ -57,3 +57,18 @@ management:
 logging:
   level:
     com.rabbitmq.client.amqp: WARN
+
+---
+# Chaos Monkey for Spring Boot: watchers are wired at startup, assaults are toggled at runtime.
+spring:
+  config:
+    activate:
+      on-profile: chaos-monkey
+chaos:
+  monkey:
+    enabled: false
+    watcher:
+      service: true
+    assaults:
+      level: 1
+      latency-active: false
