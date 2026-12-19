@@ -27,6 +27,7 @@ flowchart LR
 | `pulse-rabbitmq` | AMQP 1.0 addressing, lane declarations, stream filters, confirms, recovery | `AmqpProbeTransport`, `ProbeFilters` |
 | `pulse-spring-boot-starter` | Spring lifecycle, scheduling with jitter, health mapping, metrics | `pulse.*` properties, `/actuator/pulse`, health contributor `pulse` |
 | `pulse-testkit` | RabbitMQ consumption semantics + fault injection + ground truth | `InMemoryBroker`, `Chaos` |
+| `pulse-visualizer` | layout, per-hop colouring, three output formats | `Diagrams.render(topology, health?, format)` |
 
 Rules enforced by ArchUnit: core is pure Java; `api` depends on nothing else; `spi` only on `api`;
 `internal` invisible outside core; dependencies point inward; no package cycles; every package `@NullMarked`.
@@ -121,6 +122,16 @@ flowchart LR
 | I-LIVE-1 eventually UP | `EventuallyUp` (per-message fairness, F-03) | duplicates + reordering → UP | recovery after connection drop / node restart |
 | I-LIVE-2 eventually DOWN | `EventuallyDown` | broken hop → DOWN and localised | dead service, deleted queue, memory alarm |
 
-## 8. Known limits
+## 8. Seeing the topology
+
+`GET /actuator/pulsetopology/{mermaid|plantuml|lottie}` draws the whole topology, coloured by this
+service's latest verdicts: hops that worked green, the broken hop amber or red, hops never reached grey.
+Generated samples (kept in sync with `application.yml` by a golden test):
+[Mermaid](diagrams/topology-live.mmd) · [PlantUML](diagrams/topology-live.puml) ·
+[Lottie](diagrams/topology-live.json) (drop it on lottiefiles.com/preview).
+
+![live topology](diagrams/topology-live.mermaid.png)
+
+## 9. Known limits
 * Stream hops fan out by instance count (F-12). Shadow lanes cannot see a deleted *business* queue (F-17).
 * Key rotation needs a dual-key verifier (not built). AMQP 0-9-1 transport not built (SPI ready).

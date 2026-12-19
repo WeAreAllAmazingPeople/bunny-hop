@@ -1,5 +1,9 @@
 # rabbit-pulse
 
+[![ci](https://github.com/OWNER/rabbit-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/rabbit-pulse/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/OWNER/rabbit-pulse/badge)](https://scorecard.dev/viewer/?uri=github.com/OWNER/rabbit-pulse)
+<!-- replace OWNER with the GitHub organisation once the repository is pushed -->
+
 **A functional heartbeat for RabbitMQ 4 messaging topologies** — queues and streams, AMQP 1.0, Spring Boot 4.
 
 Spring Boot tells you the broker is reachable. rabbit-pulse tells you whether a message published by
@@ -45,13 +49,25 @@ consumerBuilder.queue("invoices.q").messageHandler(ProbeFilters.guarded(pulse.gu
 ProbeFilters.excludeProbes(consumerBuilder.stream().offset(NEXT)).builder().build();
 ```
 
+## See it
+`GET /actuator/pulsetopology/mermaid` (or `plantuml`, `lottie`) draws the topology coloured by live
+verdicts: green hops worked, red/amber is where it broke, grey was never reached.
+The Lottie map animates a probe along every route and stops it at the break.
+
+![live topology](docs/diagrams/topology-live.mermaid.png)
+
 ## Build & verify
 | Command | What runs |
 |---|---|
-| `mvn verify` | unit + property tests, NullAway/Error Prone, SpotBugs, JaCoCo gates, ArchUnit |
+| `./mvnw verify` | unit + property tests, NullAway/Error Prone, SpotBugs, JaCoCo gates, ArchUnit, golden diagrams, SBOM |
 | `mvn verify -Pit` | + RabbitMQ ITs, broker chaos, Chaos Monkey (needs `PULSE_BROKER_URI`, `rabbitmqctl`) |
 | `mvn verify -Pmutation -pl pulse-core` | + PIT (fails below 80 %) |
 | `specs/tla/check.sh` | TLC: invariants + liveness, and 3 mutants must be caught |
+
+## CI
+GitHub Actions runs JDK 21/25/27 × Spring Boot 4.1/4.2 for the build, × RabbitMQ 4.3/4.4 for the
+broker and chaos tests (18 jobs), plus mutation testing, TLA+, SBOM, CodeQL and OpenSSF Scorecard.
+See [ADR-0012](docs/adr/0012-ci-matrix.md) and [supply chain](docs/supply-chain.md).
 
 ## Evidence (this build)
 | Gate | Result |
@@ -65,4 +81,4 @@ ProbeFilters.excludeProbes(consumerBuilder.stream().offset(NEXT)).builder().buil
 
 ## Read more
 [CONSTITUTION](CONSTITUTION.md) · [SPEC](SPEC.md) · [TASKS](TASKS.md) · [Architecture](docs/architecture.md) ·
-[ADRs](docs/adr) · [Findings](docs/findings.md) · [TDD log](docs/tdd-log.md) · [TLA+ spec](specs/tla/PulseProtocol.tla)
+[ADRs](docs/adr) · [Supply chain](docs/supply-chain.md) · [Security](SECURITY.md) · [Findings](docs/findings.md) · [TDD log](docs/tdd-log.md) · [TLA+ spec](specs/tla/PulseProtocol.tla)
