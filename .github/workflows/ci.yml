@@ -1,0 +1,183 @@
+# CI for rabbit-pulse.
+# - build:       JDK {21,25,27} x Spring Boot {4.1,4.2}: unit + property tests and every guardrail
+# - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
+# - quality:     mutation testing (PIT) and the TLA+ model check
+# - sbom:        CycloneDX 1.6 SBOM of the whole project
+# Actions are pinned to commit SHAs (Dependabot keeps them current). ADR-0012.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAVEN_ARGS: -B -ntp
+
+jobs:
+  build:
+    name: build (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['21', '25', '27']
+        boot: ['4.1.4', '4.2.1']
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build, test and check (NullAway, Error Prone, SpotBugs, JaCoCo, ArchUnit, golden diagrams)
+        run: ./mvnw verify -Dspring-boot.version=${{ matrix.boot }}
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-build-jdk${{ matrix.java }}-boot${{ matrix.boot }}
+          path: '**/target/surefire-reports/**'
+          retention-days: 14
+
+  integration:
+    name: integration (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }}, RabbitMQ ${{ matrix.rabbitmq }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['21', '25', '27']
+        boot: ['4.1.4', '4.2.1']
+        rabbitmq: ['4.3', '4.4']
+    services:
+      rabbitmq:
+        image: rabbitmq:${{ matrix.rabbitmq }}
+        env:
+          # the default guest user may only connect from localhost *inside* the container (F-22)
+          RABBITMQ_DEFAULT_USER: pulse
+          RABBITMQ_DEFAULT_PASS: pulse
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s --health-timeout 10s --health-retries 20
+    env:
+      PULSE_BROKER_URI: amqp://pulse:pulse@localhost:5672/%2f
+      RABBITMQCTL: ${{ github.workspace }}/.github/scripts/rabbitmqctl-in-container.sh
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Install the modules the integration tests need
+        run: >-
+          ./mvnw install -pl pulse-rabbitmq,pulse-demo -am -DskipTests
+          -Djacoco.skip=true -Dspotbugs.skip=true -Dspring-boot.version=${{ matrix.boot }}
+      - name: Broker ITs, broker chaos (rabbitmqctl) and Chaos Monkey
+        env:
+          # the service container's id is only known at step level (actionlint, F-23)
+          RABBITMQ_CONTAINER: ${{ job.services.rabbitmq.id }}
+        run: ./mvnw verify -Pit -pl pulse-rabbitmq,pulse-demo -Dspring-boot.version=${{ matrix.boot }}
+      - name: Upload IT reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-it-jdk${{ matrix.java }}-boot${{ matrix.boot }}-rmq${{ matrix.rabbitmq }}
+          path: '**/target/failsafe-reports/**'
+          retention-days: 14
+
+  quality:
+    name: mutation testing + TLA+
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TLA_VERSION: v1.8.0
+      TLA_SHA256: b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Mutation testing (fails below 80 % core, 85 % visualizer)
+        run: |
+          ./mvnw install -pl pulse-core,pulse-visualizer -am -DskipTests
+          ./mvnw verify -Pmutation -pl pulse-core,pulse-visualizer
+      - name: Fetch TLA+ tools (pinned by checksum)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
+          echo "${TLA_SHA256}  $RUNNER_TEMP/tla2tools.jar" | sha256sum --check
+      - name: Model-check the protocol; every mutant model must be caught
+        run: TLA_JAR="$RUNNER_TEMP/tla2tools.jar" specs/tla/check.sh
+      - name: Upload mutation and TLC reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-reports
+          path: |
+            pulse-core/target/pit-reports/**
+            pulse-visualizer/target/pit-reports/**
+            specs/tla/results/**
+          retention-days: 30
+
+  sbom:
+    name: SBOM (CycloneDX)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Per-module and aggregate SBOMs
+        run: |
+          ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
+          ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: |
+            target/bom.json
+            target/bom.xml
+            */target/bom.json
+          retention-days: 90
