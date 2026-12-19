@@ -1,6 +1,6 @@
 # Security policy
 
-rabbit-pulse is an **experimental implementation of an architectural idea**. Its code was generated
+bunny-hop (formerly rabbit-pulse) is an **experimental implementation of an architectural idea**. Its code was generated
 by an AI assistant and has not been reviewed. It is not maintained as a product.
 
 ## What happens when a security problem is found
