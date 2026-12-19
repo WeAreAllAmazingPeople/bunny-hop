@@ -1,0 +1,78 @@
+TLC2 Version 2026.12.16.022133 (rev: 7c00e6c)
+Warning: Please run the Java VM, which executes TLC with a throughput optimized garbage collector, by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 90 and seed -5175941641594801678 with 2 workers on 2 cores with 1536MB heap and 64MB offheap memory [pid: 21441] (Linux 6.18.44-fc-v3140 amd64, Ubuntu 21.0.13.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/claude/rabbit-pulse/specs/tla/PulseProtocol.tla
+Parsing file /tmp/tlc-7857567074117845983/Naturals.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-7857567074117845983/FiniteSets.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Parsing file /tmp/tlc-7857567074117845983/_TLCTrace.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
+Parsing file /tmp/tlc-7857567074117845983/Sequences.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-7857567074117845983/TLC.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
+Parsing file /tmp/tlc-7857567074117845983/TLCExt.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
+Parsing file /tmp/tlc-7857567074117845983/Integers.tla (jar:file:/opt/tools/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module Integers
+Semantic processing of module TLCExt
+Semantic processing of module _TLCTrace
+Semantic processing of module PulseProtocol
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module PulseProtocol
+Starting... (2026-12-19 04:45:34)
+Computing initial states...
+Computed 2 initial states...
+Finished computing initial states: 3 distinct states generated at 2026-12-19 04:45:34.
+Error: Invariant NoBusinessContamination is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ pending = 0
+/\ brokenHop = 0
+/\ businessSaw = FALSE
+/\ completed = {}
+/\ verdict = "UNKNOWN"
+/\ forged = 0
+/\ failures = 0
+/\ lastUp = 0
+/\ net = {}
+/\ receipts = {}
+/\ round = 0
+/\ lost = 0
+/\ failed = {}
+
+State 2: <Send line 69, col 3 to line 72, col 101 of module PulseProtocol>
+/\ pending = 1
+/\ brokenHop = 0
+/\ businessSaw = FALSE
+/\ completed = {}
+/\ verdict = "UNKNOWN"
+/\ forged = 0
+/\ failures = 0
+/\ lastUp = 0
+/\ net = {[r |-> 1, kind |-> "probe", hop |-> 1, sig |-> TRUE]}
+/\ receipts = {}
+/\ round = 1
+/\ lost = 0
+/\ failed = {}
+
+State 3: <Relay line 89, col 14 to line 89, col 47 of module PulseProtocol>
+/\ pending = 1
+/\ brokenHop = 0
+/\ businessSaw = TRUE
+/\ completed = {}
+/\ verdict = "UNKNOWN"
+/\ forged = 0
+/\ failures = 0
+/\ lastUp = 0
+/\ net = {}
+/\ receipts = {}
+/\ round = 1
+/\ lost = 0
+/\ failed = {}
+
+52 states generated, 36 distinct states found, 22 states left on queue.
+The depth of the complete state graph search is 3.
+Finished in 00s at (2026-12-19 04:45:35)
+Trace exploration spec path: ./PulseProtocol_TTrace_1797651934.tla

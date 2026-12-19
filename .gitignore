@@ -1,0 +1,5 @@
+target/
+*.iml
+.idea/
+specs/tla/states/
+specs/tla/*TTrace*

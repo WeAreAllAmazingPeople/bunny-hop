@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every exclusion needs a reason. -->
+<FindBugsFilter>
+  <!-- Records and value objects copy collections defensively (List.copyOf); SpotBugs cannot see through List.copyOf. -->
+  <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/><Class name="~io\.rabbitpulse\..*\.api\..*"/></Match>
+  <!-- Spring-managed beans are wired with collaborators by design. -->
+  <Match><Bug pattern="EI_EXPOSE_REP2"/><Class name="~io\.rabbitpulse\.(spring|demo)\..*"/></Match>
+</FindBugsFilter>
