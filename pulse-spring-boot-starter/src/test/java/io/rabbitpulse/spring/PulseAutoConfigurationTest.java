@@ -222,6 +222,41 @@ class PulseAutoConfigurationTest {
   }
 
   @Nested
+  class Topology_ {
+    @Test
+    void servesEachFormatWithItsMediaTypeColouredByTheLatestVerdicts() {
+      broker.chaos().blackholeEndpoint("shipping.s");
+      service("payments").run(payments -> service("orders").run(orders -> {
+        orders.getBean(Pulse.class).check(new RouteId("order-flow"));
+        PulseTopologyEndpoint endpoint = orders.getBean(PulseTopologyEndpoint.class);
+
+        var mermaid = endpoint.diagram("mermaid", null);
+        assertThat(mermaid.getStatus()).isEqualTo(200);
+        assertThat(mermaid.getContentType()).hasToString("text/plain;charset=UTF-8");
+        assertThat(mermaid.getBody()).startsWith("flowchart LR")
+            .contains("linkStyle 0 stroke:#1E7D6B")   // hop 0 worked
+            .contains("linkStyle 2 stroke:#C98A0B");  // hop 1 suspect after one failure
+
+        var lottie = endpoint.diagram("LOTTIE", true);
+        assertThat(lottie.getContentType()).hasToString("application/json");
+        assertThat(lottie.getBody()).contains("\"break:order-flow\"");
+
+        var plain = endpoint.diagram("plantuml", false);
+        assertThat(plain.getBody()).startsWith("@startuml").doesNotContain("#C98A0B");
+      }));
+    }
+
+    @Test
+    void anUnknownFormatIsABadRequest() {
+      service("orders").run(orders -> {
+        var r = orders.getBean(PulseTopologyEndpoint.class).diagram("visio", null);
+        assertThat(r.getStatus()).isEqualTo(400);
+        assertThat(r.getBody()).contains("MERMAID");
+      });
+    }
+  }
+
+  @Nested
   class Configuration {
     @Test
     void aSigningKeyIsMandatory() {

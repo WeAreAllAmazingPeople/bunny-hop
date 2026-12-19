@@ -31,6 +31,9 @@ final class Reports {
       m.put("latencyMs", latency.toMillis());
     }
     m.put("detail", h.detail());
+    if (h.failedAtHop() != RouteHealth.NO_FAILED_HOP) {
+      m.put("failedAtHop", h.failedAtHop());
+    }
     Instant at = h.checkedAt();
     if (at != null) {
       m.put("checkedAt", at.toString());

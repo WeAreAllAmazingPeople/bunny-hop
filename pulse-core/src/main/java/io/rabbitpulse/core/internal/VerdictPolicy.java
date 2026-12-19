@@ -33,7 +33,8 @@ public final class VerdictPolicy {
             slow
                 ? "latency " + s.latency().toMillis() + " ms exceeds SLO " + slo.toMillis() + " ms"
                 : "ok in " + s.latency().toMillis() + " ms",
-            at);
+            at,
+            RouteHealth.NO_FAILED_HOP);
       }
       case ProbeOutcome.Failure f -> {
         int failures = previous.consecutiveFailures() + 1;
@@ -45,7 +46,8 @@ public final class VerdictPolicy {
             failures,
             null,
             down ? f.detail() : f.detail() + " (suspect " + failures + "/" + failureThreshold + ")",
-            at);
+            at,
+            f.furthestHop() + 1);
       }
     };
   }

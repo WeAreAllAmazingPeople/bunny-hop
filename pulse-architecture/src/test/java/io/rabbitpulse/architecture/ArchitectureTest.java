@@ -56,8 +56,15 @@ class ArchitectureTest {
       noClasses().that().resideInAnyPackage("io.rabbitpulse.core..", "io.rabbitpulse.testkit..",
               "io.rabbitpulse.rabbitmq..")
           .should().dependOnClassesThat().resideInAnyPackage("io.rabbitpulse.spring..",
-              "io.rabbitpulse.demo..")
+              "io.rabbitpulse.demo..", "io.rabbitpulse.visualizer..")
           .because("starter -> rabbitmq -> core; nothing depends on the starter (Art. V.3)");
+
+  /** The visualizer draws the public model only: it cannot depend on how the engine works. */
+  static final ArchRule VISUALIZER_SEES_ONLY_THE_API =
+      classes().that().resideInAPackage("io.rabbitpulse.visualizer..")
+          .should().onlyDependOnClassesThat()
+          .resideInAnyPackage("java..", "org.jspecify..", "io.rabbitpulse.core.api..",
+              "io.rabbitpulse.visualizer..");
 
   static final ArchRule ADAPTER_DOES_NOT_KNOW_TESTKIT =
       noClasses().that().resideInAPackage("io.rabbitpulse.rabbitmq..")
@@ -100,6 +107,11 @@ class ArchitectureTest {
   void dependenciesPointInward() {
     DEPENDENCIES_POINT_INWARD.check(PRODUCTION);
     ADAPTER_DOES_NOT_KNOW_TESTKIT.check(PRODUCTION);
+  }
+
+  @Test
+  void visualizerSeesOnlyTheApi() {
+    VISUALIZER_SEES_ONLY_THE_API.check(PRODUCTION);
   }
 
   @Test
