@@ -95,10 +95,18 @@ public final class Business {
   @Service
   @Profile("shipping")
   public static class InvoicePrinter {
-    final List<String> printed = new CopyOnWriteArrayList<>();
+    private final List<String> printed = new CopyOnWriteArrayList<>();
 
     public void print(String orderId) {
       printed.add(orderId);
+    }
+
+    /**
+     * Always access state through methods: AOP (e.g. Chaos Monkey) may hand out a CGLIB proxy
+     * whose fields are never initialised (F-16).
+     */
+    public List<String> printed() {
+      return List.copyOf(printed);
     }
   }
 
@@ -139,7 +147,7 @@ public final class Business {
     }
 
     public List<String> invoiced() {
-      return List.copyOf(printer.printed);
+      return printer.printed();
     }
 
     @Override
