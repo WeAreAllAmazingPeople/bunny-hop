@@ -79,6 +79,15 @@ class DemoClusterIT {
     assertThat(group.statusCode()).isEqualTo(200);
     assertThat(group.body()).contains("order-flow");
 
+    var topology = cluster.http("orders", "GET", "/actuator/pulsetopology/mermaid");
+    assertThat(topology.statusCode()).isEqualTo(200);
+    assertThat(topology.body()).startsWith("flowchart LR").contains("order-flow #0");
+
+    // supply chain: every service can say exactly what it is made of (CycloneDX)
+    var sbom = cluster.http("orders", "GET", "/actuator/sbom/application");
+    assertThat(sbom.statusCode()).isEqualTo(200);
+    assertThat(sbom.body()).contains("\"bomFormat\"").contains("CycloneDX").contains("amqp-client");
+
     // ADR-0005: liveness never depends on downstream health
     var liveness = cluster.http("orders", "GET", "/actuator/health/liveness");
     assertThat(liveness.body()).doesNotContain("order-flow");

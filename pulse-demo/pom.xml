@@ -23,6 +23,24 @@
   </dependencies>
   <build>
     <plugins>
+      <!-- The application's own SBOM, on the classpath where Spring Boot serves it at /actuator/sbom -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>application-sbom</id>
+            <phase>prepare-package</phase>
+            <goals><goal>makeBom</goal></goals>
+            <configuration>
+              <projectType>application</projectType>
+              <outputFormat>json</outputFormat>
+              <outputName>application.cdx</outputName>
+              <outputDirectory>${project.build.outputDirectory}/META-INF/sbom</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
         <!-- separate classifier: failsafe must test plain classes, not the BOOT-INF layout (F-13) -->
         <executions><execution><goals><goal>repackage</goal></goals><configuration><classifier>exec</classifier></configuration></execution></executions>

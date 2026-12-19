@@ -11,6 +11,14 @@
   <name>rabbit-pulse</name>
   <description>Functional heartbeat for RabbitMQ 4 topologies (AMQP 1.0, queues and streams)</description>
 
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
   <modules>
     <module>pulse-core</module>
     <module>pulse-testkit</module>
@@ -37,6 +45,7 @@
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <archunit.version>1.5.1</archunit.version>
     <chaos-monkey.version>4.0.0</chaos-monkey.version>
+    <cyclonedx.version>2.9.3</cyclonedx.version>
 
     <!-- coverage gates; modules override (Constitution Art. IV) -->
     <jacoco.line.min>0.80</jacoco.line.min>
@@ -263,6 +272,24 @@
               </rules>
             </configuration>
           </execution>
+        </executions>
+      </plugin>
+
+      <!-- SBOM: every module attaches a CycloneDX 1.6 bill of materials (target/bom.json|xml).
+           The whole project: mvn cyclonedx:makeAggregateBom. ADR-0013. -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+        <version>${cyclonedx.version}</version>
+        <configuration>
+          <projectType>library</projectType>
+          <schemaVersion>1.6</schemaVersion>
+          <outputFormat>all</outputFormat>
+          <includeTestScope>false</includeTestScope>
+          <includeLicenseText>false</includeLicenseText>
+        </configuration>
+        <executions>
+          <execution><id>sbom</id><phase>package</phase><goals><goal>makeBom</goal></goals></execution>
         </executions>
       </plugin>
 
