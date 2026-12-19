@@ -1,0 +1,13 @@
+flowchart LR
+  subgraph app["Your Spring Boot service"]
+    biz["business code<br/>(+ InBandGuard / ProbeFilters on in-band endpoints)"]
+  end
+  starter["pulse-spring-boot-starter<br/><i>properties → topology, startup check,<br/>scheduler, health, /actuator/pulse, metrics</i>"]
+  rabbit["pulse-rabbitmq<br/><i>AMQP 1.0 transport, lanes,<br/>ProbeFilters</i>"]
+  core["pulse-core<br/><b>api</b> · <b>spi</b> · internal<br/><i>topology, codec+HMAC, tracker,<br/>verdicts, relay, engine</i>"]
+  testkit["pulse-testkit<br/><i>in-memory chaos broker</i>"]
+  arch["pulse-architecture<br/><i>ArchUnit rules</i>"]
+  app --> starter --> rabbit --> core
+  biz -. "guard / filter" .-> rabbit
+  testkit --> core
+  arch -. checks .-> core & rabbit & starter & testkit
