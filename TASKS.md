@@ -1,0 +1,26 @@
+# rabbit-pulse — Tasks
+
+Each task is done test-first. "Done" = tests written first and seen failing, then green,
+guardrails green (`mvn verify`), TDD log entry, findings recorded.
+
+| # | Task | Module | Proves |
+|---|---|---|---|
+| T0 | Build skeleton: multi-module Maven, JSpecify/NullAway/Error Prone, SpotBugs, JaCoCo gates, PIT, ArchUnit smoke | all | guardrails fail the build |
+| T1 | TLA+ model of probe/receipt protocol; TLC runs; demonstrate counterexample when guard removed | specs | I-SAFE-1..3, I-LIVE-1..2 |
+| T2 | Topology model + validation (routes, hops, lanes, endpoints) | core/api | FR-1 |
+| T3 | Probe codec + HMAC signing, tamper detection | core/internal | FR-7.1, wire format |
+| T4 | Verdict policy (UP/DEGRADED/DOWN/UNKNOWN, thresholds, aggregation) | core/internal | FR-6 |
+| T5 | Probe tracker (pending, receipts, dedupe, stale, furthest hop) | core/internal | FR-7.2, I-SAFE-3 |
+| T6 | Relay (verify → receipt → forward) and probe guard | core | FR-4.1, I-SAFE-1 |
+| T7 | Engine facade `Pulse` (LOCAL / ROUTE / single route), in-flight limit | core/api | FR-2, FR-3.2, FR-5.1 |
+| T8 | Testkit: in-memory broker + chaos transport (drop/dup/delay/corrupt) | testkit | — |
+| T9 | Property-based tests (jqwik) of invariants under chaos | core tests | I-SAFE-*, I-LIVE-* |
+| T10 | RabbitMQ AMQP 1.0 transport: queues, shadow lane, receipts | rabbitmq | FR-4.5 |
+| T11 | Streams: in-band with server-side filters; `ProbeFilters` for business consumers | rabbitmq | FR-4.4, scenario 5 |
+| T12 | In-band queue guard (`ProbeGuard`) for business consumers | rabbitmq | FR-4.4, scenario 4 |
+| T13 | Spring Boot starter: properties, auto-config, startup check, scheduler, health group, actuator endpoint, metrics | starter | FR-2/3/5/8 |
+| T14 | Demo: orders → payments → shipping (queue + stream), 3 Spring contexts on a real broker | demo | scenario 1 |
+| T15 | Broker chaos: delete queue, close connections, restart node, memory alarm | demo ITs | scenarios 2, 3, NFR-4 |
+| T16 | Chaos Monkey for Spring Boot experiment: latency assault on business service | demo ITs | scenario 6 |
+| T17 | ArchUnit rules for module/package boundaries | architecture | Article V |
+| T18 | Docs: ADRs, findings, architecture + diagrams, summary, presentation | docs | Article VII |

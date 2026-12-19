@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.rabbitpulse</groupId><artifactId>rabbit-pulse-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+  <artifactId>pulse-core</artifactId>
+  <name>pulse-core</name>
+  <description>Pure-Java heartbeat engine: topology, probes, signing, verdicts. No framework dependencies.</description>
+  <properties>
+    <jacoco.line.min>0.90</jacoco.line.min>
+    <jacoco.branch.min>0.85</jacoco.branch.min>
+    <pit.mutation.threshold>80</pit.mutation.threshold>
+  </properties>
+  <build><plugins><plugin><groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId></plugin></plugins></build>
+</project>
