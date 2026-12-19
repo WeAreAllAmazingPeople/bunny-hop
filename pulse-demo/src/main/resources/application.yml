@@ -1,0 +1,59 @@
+# One topology for every service (in production: a shared config source).
+demo:
+  ns: demo
+
+pulse:
+  signing-key: ${PULSE_SIGNING_KEY:demo-only-signing-key-0123456789abcdef}
+  failure-threshold: 2
+  local-timeout: 3s
+  startup:
+    mode: fail-fast
+  schedule:
+    interval: 30s
+  routes:
+    order-flow:
+      origin: orders
+      timeout: 3s
+      latency-slo: 1s
+      hops:
+        - endpoint: ${demo.ns}.payments.q
+          exchange: ${demo.ns}.orders.x
+          routing-key: order.created
+          exchange-type: topic
+          consumer: payments
+          lane: shadow
+        - endpoint: ${demo.ns}.shipping.s
+          kind: stream
+          consumer: shipping
+          lane: in-band
+    invoice-flow:
+      origin: payments
+      timeout: 3s
+      latency-slo: 1s
+      hops:
+        - endpoint: ${demo.ns}.invoices.q
+          consumer: shipping
+          lane: in-band
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,pulse,metrics,chaosmonkey
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+      group:
+        heartbeat: # a group may not share the contributor's name "pulse" (F-14)
+          include: pulse
+          show-details: always
+      status:
+        order: DOWN,OUT_OF_SERVICE,DEGRADED,UNKNOWN,UP
+        http-mapping:
+          DEGRADED: 200
+
+logging:
+  level:
+    com.rabbitmq.client.amqp: WARN

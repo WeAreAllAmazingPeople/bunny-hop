@@ -1,7 +1,5 @@
 package io.rabbitpulse.spring;
 
-import com.rabbitmq.client.amqp.Connection;
-import com.rabbitmq.client.amqp.impl.AmqpEnvironmentBuilder;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.rabbitpulse.core.PulseBuilder;
 import io.rabbitpulse.core.api.Pulse;
@@ -90,20 +88,14 @@ public class PulseAutoConfiguration {
   @ConditionalOnMissingBean(ProbeTransport.class)
   static class AmqpTransportConfiguration {
     @Bean(destroyMethod = "close")
-    com.rabbitmq.client.amqp.Environment pulseAmqpEnvironment(PulseProperties properties) {
-      return new AmqpEnvironmentBuilder().connectionSettings().uri(properties.broker().uri())
-          .environmentBuilder().build();
-    }
-
-    @Bean(destroyMethod = "close")
-    Connection pulseAmqpConnection(
-        com.rabbitmq.client.amqp.Environment amqp, PulseProperties properties, Environment env) {
-      return amqp.connectionBuilder().name("pulse-" + serviceName(properties, env)).build();
+    PulseAmqpConnection pulseAmqpConnection(PulseProperties properties, Environment env) {
+      return new PulseAmqpConnection(properties.broker().uri(), serviceName(properties, env));
     }
 
     @Bean(destroyMethod = "") // closed by the Pulse that owns it
-    ProbeTransport pulseTransport(Connection connection, PulseProperties properties, Environment env) {
-      return new AmqpProbeTransport(connection, serviceName(properties, env),
+    ProbeTransport pulseTransport(
+        PulseAmqpConnection pulse, PulseProperties properties, Environment env) {
+      return new AmqpProbeTransport(pulse.connection(), serviceName(properties, env),
           AmqpTransportOptions.defaults());
     }
   }
