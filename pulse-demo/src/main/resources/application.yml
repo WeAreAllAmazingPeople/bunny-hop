@@ -39,7 +39,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,pulse,metrics,chaosmonkey
+        include: health,pulse,pulsetopology,metrics,chaosmonkey
   endpoint:
     health:
       show-details: always

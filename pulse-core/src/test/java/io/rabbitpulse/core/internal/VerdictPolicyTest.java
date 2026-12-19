@@ -92,6 +92,17 @@ class VerdictPolicyTest {
   }
 
   @Test
+  void theVerdictRemembersWhichHopFailedSoItCanBeDrawn() {
+    assertThat(RouteHealth.unknown(R).failedAtHop()).isEqualTo(RouteHealth.NO_FAILED_HOP);
+    assertThat(policy.next(RouteHealth.unknown(R), ok(1), SLO, T).failedAtHop())
+        .isEqualTo(RouteHealth.NO_FAILED_HOP);
+    // furthest receipt was hop 0, so hop 1 is the one that did not answer
+    assertThat(policy.next(RouteHealth.unknown(R), timeout(), SLO, T).failedAtHop()).isEqualTo(1);
+    var publish = new ProbeOutcome.Failure(FailureReason.PUBLISH_FAILED, -1, "x");
+    assertThat(policy.next(RouteHealth.unknown(R), publish, SLO, T).failedAtHop()).isZero();
+  }
+
+  @Test
   void thresholdOfOneMeansFirstFailureIsDown() {
     assertThat(new VerdictPolicy(1).next(RouteHealth.unknown(R), timeout(), SLO, T).status())
         .isEqualTo(DOWN);
@@ -122,7 +133,7 @@ class VerdictPolicyTest {
   @Test
   void reportAggregatesWorstAndEmptyMeansUp() {
     RouteHealth up = policy.next(RouteHealth.unknown(R), ok(1), SLO, T);
-    RouteHealth down = new RouteHealth(new RouteId("x"), Status.DOWN, 3, null, "d", T);
+    RouteHealth down = new RouteHealth(new RouteId("x"), Status.DOWN, 3, null, "d", T, 1);
     assertThat(HealthReport.of(List.of(up, down), T).status()).isEqualTo(DOWN);
     assertThat(HealthReport.of(List.of(up), T).status()).isEqualTo(UP);
     assertThat(HealthReport.of(List.of(), T).status()).isEqualTo(UP);

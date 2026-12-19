@@ -1,0 +1,23 @@
+flowchart LR
+  %% rabbit-pulse topology (generated) - dashed: shadow lane, solid: in-band
+  svc_orders(["orders"]):::service
+  ep_demo_payments_q[("demo.payments.q<br/>queue")]:::queue
+  svc_payments(["payments"]):::service
+  ep_demo_shipping_s{{"demo.shipping.s<br/>stream"}}:::stream
+  svc_shipping(["shipping"]):::service
+  ep_demo_invoices_q[("demo.invoices.q<br/>queue")]:::queue
+  svc_orders -.->|"order-flow #0 · shadow · via demo.orders.x"| ep_demo_payments_q
+  ep_demo_payments_q -.-> svc_payments
+  svc_payments -->|"order-flow #1 · in-band"| ep_demo_shipping_s
+  ep_demo_shipping_s --> svc_shipping
+  svc_payments -->|"invoice-flow #0 · in-band"| ep_demo_invoices_q
+  ep_demo_invoices_q --> svc_shipping
+  classDef service fill:#FFFFFF,stroke:#1B1F27,stroke-width:2px,color:#1B1F27
+  classDef queue fill:#F7E3D6,stroke:#A63F14,color:#1B1F27
+  classDef stream fill:#D7EEE8,stroke:#14584B,color:#1B1F27
+  linkStyle 0 stroke:#8A8F98,stroke-width:3px
+  linkStyle 1 stroke:#8A8F98,stroke-width:3px
+  linkStyle 2 stroke:#8A8F98,stroke-width:3px
+  linkStyle 3 stroke:#8A8F98,stroke-width:3px
+  linkStyle 4 stroke:#8A8F98,stroke-width:3px
+  linkStyle 5 stroke:#8A8F98,stroke-width:3px

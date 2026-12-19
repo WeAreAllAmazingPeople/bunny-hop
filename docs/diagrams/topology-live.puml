@@ -1,0 +1,23 @@
+@startuml
+' rabbit-pulse topology (generated)
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ArrowThickness 2
+rectangle "orders" as svc_orders #FFFFFF
+queue "demo.payments.q" as ep_demo_payments_q #F7E3D6
+rectangle "payments" as svc_payments #FFFFFF
+collections "demo.shipping.s\n(stream)" as ep_demo_shipping_s #D7EEE8
+rectangle "shipping" as svc_shipping #FFFFFF
+queue "demo.invoices.q" as ep_demo_invoices_q #F7E3D6
+svc_orders -[#1E7D6B,dashed]-> ep_demo_payments_q : order-flow #0\nshadow · via demo.orders.x
+ep_demo_payments_q -[#1E7D6B,dashed]-> svc_payments
+svc_payments -[#B3342A]-> ep_demo_shipping_s : order-flow #1\nin-band
+ep_demo_shipping_s -[#B3342A]-> svc_shipping
+svc_payments -[#1E7D6B]-> ep_demo_invoices_q : invoice-flow #0\nin-band
+ep_demo_invoices_q -[#1E7D6B]-> svc_shipping
+legend right
+  solid = in-band, dashed = shadow
+  green = UP, amber = DEGRADED, red = DOWN, grey = not checked or not reached
+endlegend
+@enduml

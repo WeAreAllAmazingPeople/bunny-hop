@@ -120,5 +120,11 @@ public class PulseAutoConfiguration {
     PulseEndpoint pulseEndpoint(Pulse pulse) {
       return new PulseEndpoint(pulse);
     }
+
+    @Bean
+    @ConditionalOnMissingBean
+    PulseTopologyEndpoint pulseTopologyEndpoint(Topology topology, Pulse pulse) {
+      return new PulseTopologyEndpoint(topology, pulse);
+    }
   }
 }
