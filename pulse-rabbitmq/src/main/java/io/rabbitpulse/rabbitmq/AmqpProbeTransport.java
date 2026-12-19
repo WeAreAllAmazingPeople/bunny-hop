@@ -1,0 +1,232 @@
+package io.rabbitpulse.rabbitmq;
+
+import com.rabbitmq.client.amqp.AmqpException;
+import com.rabbitmq.client.amqp.Connection;
+import com.rabbitmq.client.amqp.Consumer;
+import com.rabbitmq.client.amqp.ConsumerBuilder;
+import com.rabbitmq.client.amqp.Management;
+import com.rabbitmq.client.amqp.Message;
+import com.rabbitmq.client.amqp.Publisher;
+import io.rabbitpulse.core.api.Endpoint;
+import io.rabbitpulse.core.api.ProbeMarker;
+import io.rabbitpulse.core.spi.InboundSink;
+import io.rabbitpulse.core.spi.ProbeLane;
+import io.rabbitpulse.core.spi.ProbeTransport;
+import io.rabbitpulse.core.spi.TransportException;
+import io.rabbitpulse.core.spi.WireMessage;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * {@link ProbeTransport} over the RabbitMQ AMQP 1.0 Java client. Uses a connection it does not
+ * own (the application's), one anonymous publisher with per-message addresses, and declares only
+ * probe lanes ({@code pulse.*}) — never business resources.
+ */
+public final class AmqpProbeTransport implements ProbeTransport {
+  static final String STREAM_FILTER_ANNOTATION = "x-stream-filter-value";
+  private static final Logger LOG = LoggerFactory.getLogger(AmqpProbeTransport.class);
+
+  private final Connection connection;
+  private final AmqpTransportOptions options;
+  private final String reply;
+  private final Management management;
+  private final Publisher publisher;
+  private final Set<String> declared = ConcurrentHashMap.newKeySet();
+  private final Map<String, ProbeLane> waitingToConsume = new ConcurrentHashMap<>();
+  private final List<Consumer> consumers = new CopyOnWriteArrayList<>();
+  private volatile @Nullable InboundSink sink;
+
+  public AmqpProbeTransport(Connection connection, String service, AmqpTransportOptions options) {
+    this.connection = connection;
+    this.options = options;
+    this.reply = "pulse.reply." + service + "." + UUID.randomUUID().toString().substring(0, 8);
+    this.management = connection.management();
+    this.publisher = connection.publisherBuilder().publishTimeout(options.publishTimeout()).build();
+  }
+
+  @Override
+  public String replyAddress() {
+    return reply;
+  }
+
+  @Override
+  public void open(List<ProbeLane> lanes, InboundSink sink) {
+    this.sink = sink;
+    management.queue(reply).type(Management.QueueType.CLASSIC).exclusive(true).autoDelete(true)
+        .declare();
+    consumers.add(connection.consumerBuilder().queue(reply).messageHandler(this::handle).build());
+    for (ProbeLane lane : lanes) {
+      if (lane.libraryConsumes()) {
+        waitingToConsume.put(lane.address(), lane);
+      }
+    }
+    startWaitingConsumers();
+  }
+
+  /**
+   * Lanes whose declaration failed (e.g. the business exchange is declared later by the app) are
+   * retried on every check, so a service heals without restart.
+   */
+  private void startWaitingConsumers() {
+    for (ProbeLane lane : waitingToConsume.values()) {
+      try {
+        declare(lane);
+        consumers.add(consumer(lane));
+        waitingToConsume.remove(lane.address());
+      } catch (AmqpException e) {
+        LOG.warn("pulse lane {} not ready yet: {}", lane.address(), e.getMessage());
+      }
+    }
+  }
+
+  private Consumer consumer(ProbeLane lane) {
+    ConsumerBuilder builder =
+        connection.consumerBuilder().queue(lane.address()).messageHandler(this::handle);
+    if (lane.endpoint().kind() == Endpoint.Kind.STREAM) {
+      ConsumerBuilder.StreamOptions stream =
+          builder.stream().offset(ConsumerBuilder.StreamOffsetSpecification.NEXT);
+      if (lane.mode() == ProbeLane.Mode.IN_BAND) {
+        // read only probes from a business stream: Bloom pre-filter + exact property filter
+        stream = stream.filterValues(ProbeMarker.STREAM_FILTER_VALUE)
+            .filter().property(ProbeMarker.PROPERTY, "true").stream();
+      }
+      builder = stream.builder();
+    }
+    return builder.build();
+  }
+
+  /** Declares a probe lane (never a business resource). Idempotent per address. */
+  private void declare(ProbeLane lane) {
+    if (lane.mode() == ProbeLane.Mode.IN_BAND || declared.contains(lane.address())) {
+      return;
+    }
+    if (lane.endpoint().kind() == Endpoint.Kind.STREAM) {
+      management.queue(lane.address()).type(Management.QueueType.STREAM)
+          .maxLengthBytes(options.laneStreamMaxBytes()).declare();
+    } else {
+      management.queue(lane.address()).type(options.laneQueueType())
+          .maxLength(options.laneMaxLength())
+          .overflowStrategy(Management.OverflowStrategy.DROP_HEAD).declare();
+    }
+    String exchange = lane.exchange();
+    String key = lane.routingKey();
+    if (exchange != null && key != null) {
+      management.binding().sourceExchange(exchange).destinationQueue(lane.address()).key(key)
+          .bind();
+    }
+    declared.add(lane.address());
+  }
+
+  private void handle(Consumer.Context context, Message message) {
+    try {
+      InboundSink s = sink;
+      if (s != null) {
+        Map<String, String> properties = new HashMap<>();
+        ProbeFilters.applicationProperties(message).forEach((k, v) -> properties.put(k, v.toString()));
+        s.accept(new WireMessage(properties));
+      }
+    } finally {
+      context.accept(); // probes are never requeued: no poison loops, ever
+    }
+  }
+
+  @Override
+  public void verify(Endpoint endpoint) throws TransportException {
+    startWaitingConsumers();
+    try {
+      management.queueInfo(endpoint.name());
+    } catch (AmqpException.AmqpEntityDoesNotExistException e) {
+      throw new TransportException(kind(endpoint) + " '" + endpoint.name() + "' not found", e);
+    } catch (AmqpException e) {
+      throw new TransportException("cannot inspect '" + endpoint.name() + "': " + e.getMessage(), e);
+    }
+  }
+
+  @Override
+  public void publish(ProbeLane lane, WireMessage wire, Duration ttl) throws TransportException {
+    startWaitingConsumers();
+    try {
+      declare(lane);
+    } catch (AmqpException e) {
+      throw new TransportException("cannot declare lane '" + lane.address() + "': " + e.getMessage(), e);
+    }
+    Message message = message(wire);
+    if (lane.endpoint().kind() == Endpoint.Kind.STREAM) {
+      message.annotation(STREAM_FILTER_ANNOTATION, ProbeMarker.STREAM_FILTER_VALUE);
+    } else {
+      message.ttl(ttl); // Constitution I.3: a probe dies with its route timeout
+    }
+    String exchange = lane.exchange();
+    String key = lane.routingKey();
+    Message addressed =
+        exchange != null && key != null
+            ? message.toAddress().exchange(exchange).key(key).message()
+            : message.toAddress().queue(lane.address()).message();
+    send(addressed, lane.address());
+  }
+
+  @Override
+  public void reply(String replyAddress, WireMessage wire) throws TransportException {
+    Message message = message(wire).ttl(options.replyTtl());
+    send(message.toAddress().queue(replyAddress).message(), replyAddress);
+  }
+
+  private Message message(WireMessage wire) {
+    Message message = publisher.message(new byte[0]).subject(ProbeMarker.SUBJECT);
+    wire.properties().forEach(message::property);
+    return message;
+  }
+
+  private void send(Message message, String destination) throws TransportException {
+    CompletableFuture<Publisher.Status> status = new CompletableFuture<>();
+    try {
+      publisher.publish(message, context -> status.complete(context.status()));
+      Publisher.Status s =
+          status.get(options.publishTimeout().toMillis(), TimeUnit.MILLISECONDS);
+      if (s != Publisher.Status.ACCEPTED) {
+        throw new TransportException("publish to '" + destination + "' was " + s);
+      }
+    } catch (AmqpException | ExecutionException e) {
+      throw new TransportException("publish to '" + destination + "' failed: " + e.getMessage(), e);
+    } catch (TimeoutException e) {
+      throw new TransportException("publish to '" + destination + "' not confirmed in time", e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new TransportException("interrupted while publishing to '" + destination + "'", e);
+    }
+  }
+
+  private static String kind(Endpoint endpoint) {
+    return endpoint.kind() == Endpoint.Kind.STREAM ? "stream" : "queue";
+  }
+
+  @Override
+  public void close() {
+    for (AutoCloseable c : consumers) {
+      quietly(c);
+    }
+    quietly(publisher);
+    quietly(management);
+  }
+
+  private static void quietly(AutoCloseable c) {
+    try {
+      c.close();
+    } catch (Exception e) { // NOPMD: closing is best effort
+      LOG.debug("closing {} failed", c, e);
+    }
+  }
+}
