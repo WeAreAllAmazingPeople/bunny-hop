@@ -13,9 +13,11 @@ by an AI assistant and has not been reviewed. It is not maintained as a product.
 
 ## Reporting
 
-If you still want to tell us, use GitHub's private vulnerability reporting
-(*Security → Report a vulnerability*) rather than a public issue, so others are not exposed while the
-repository is still public.
+If you still want to tell us, use GitHub's private vulnerability reporting rather than a public
+issue, so others are not exposed while the repository is still public:
+<https://github.com/WeAreAllAmazingPeople/bunny-hop/security/advisories/new>
+(*Security → Report a vulnerability*). Reporting a vulnerability there does not change anything
+above: no fix, no timeline.
 
 ## If you use this code
 

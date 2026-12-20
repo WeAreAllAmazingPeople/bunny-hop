@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Lottie (bodymovin 5.x) animation: one lane per route, a probe dot travelling it. A healthy
@@ -30,6 +31,7 @@ final class LottieRenderer {
   static final int TRACK = 18;
   static final int LABEL = -6;
   static final String FONT = "Arial";
+  private static final Pattern HEX_COLOUR = Pattern.compile("#[0-9A-Fa-f]{6}");
   static final double[] INK = rgb("#1B1F27");
   static final double[] MUTED = rgb("#555B66");
 
@@ -235,15 +237,26 @@ final class LottieRenderer {
     return out;
   }
 
+  /** {@code #RRGGBB} as red, green and blue fractions of 1. */
   static double[] rgb(String hex) {
-    int v = Integer.parseInt(hex.substring(1), 16);
+    if (!HEX_COLOUR.matcher(hex).matches()) {
+      throw new IllegalArgumentException("colour must be #RRGGBB, was '" + hex + "'");
+    }
+    int v = Integer.parseInt(hex.substring(1), 16); // cannot fail: six hex digits
     return new double[] {((v >> 16) & 0xFF) / 255.0, ((v >> 8) & 0xFF) / 255.0, (v & 0xFF) / 255.0};
   }
 
-  private static Map<String, Object> map(Object... kv) {
+  /** An ordered map from alternating keys (strings) and values. */
+  static Map<String, Object> map(Object... kv) {
+    if (kv.length % 2 != 0) {
+      throw new IllegalArgumentException("expected key/value pairs, got " + kv.length + " items");
+    }
     Map<String, Object> m = new LinkedHashMap<>();
     for (int i = 0; i < kv.length; i += 2) {
-      m.put((String) kv[i], kv[i + 1]);
+      if (!(kv[i] instanceof String key)) {
+        throw new IllegalArgumentException("key at position " + i + " is not a string: " + kv[i]);
+      }
+      m.put(key, kv[i + 1]);
     }
     return m;
   }

@@ -14,11 +14,9 @@ import be.amazingpeople.core.api.Status;
 import be.amazingpeople.core.api.Topology;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -96,13 +94,11 @@ class ChaosPropertyTest {
       w.broker().chaos().dropRate(w.random().nextDouble() * 0.5)
           .duplicateRate(w.random().nextDouble() * 0.5)
           .maxDelay(Duration.ofMillis(w.random().nextInt(150)));
-      Set<Status> seen = new LinkedHashSet<>();
       for (int round = 0; round < 3; round++) {
         w.businessTraffic();
         int last = w.endpoints().size() - 1;
         long before = w.broker().probeDeliveries(R, last);
         RouteHealth h = w.origin().check(R);
-        seen.add(h.status());
         if (h.status() == Status.UP) {
           // I-SAFE-2: UP is backed by ground truth: the probe really reached the last relay
           assertThat(w.broker().probeDeliveries(R, last)).as("seed %d", seed).isGreaterThan(before);
