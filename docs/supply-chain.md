@@ -13,7 +13,7 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Contributors | organic | — |
 | Dangerous-Workflow | ready | no `pull_request_target`, no untrusted input in `run:` |
 | Dependency-Update-Tool | ready | `.github/dependabot.yml` (Maven + Actions, grouped) |
-| Fuzzing | 0/10, accepted for now | Scorecard v5.7 only detects OSS-Fuzz, ClusterFuzzLite, or fuzz functions in Go, Haskell, JS/TS, Erlang and C#. A Java fuzz test (Jazzer on `ProbeCodec.decode`) would harden the code but not show; ClusterFuzzLite would show, at the cost of a container-based fuzzing job |
+| Fuzzing | 0/10, accepted for now | Scorecard v5.7 only detects OSS-Fuzz, ClusterFuzzLite, or fuzz functions in Go, Haskell, JS/TS, Erlang and C#. A Java fuzz test (Jazzer on `ProbeCodec.decode`) would harden the code but not show; ClusterFuzzLite would show, at the cost of a container-based fuzzing job: postponed, see "Ideas for later" in `TASKS.md` |
 | License | ready | `LICENSE` (PolyForm Noncommercial 1.0.0, code), `LICENSE-DOCS` (CC BY 4.0, docs), `NOTICE`; ADR-0014. Scorecard only checks that a licence file exists |
 | Maintained | organic | — |
 | Packaging | not yet | add a release workflow publishing to Maven Central |
