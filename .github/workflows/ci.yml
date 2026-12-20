@@ -1,6 +1,6 @@
 # CI for bunny-hop.
 # - warmup:      the only job that talks to Maven Central: fills the Maven cache and hands its key to
-#                every other job, which restores exactly that key and runs Maven offline (F-32, F-38)
+#                every other job, which restores exactly that key and cannot download (F-32, F-38)
 # - build:       JDK {21,25,27} x Spring Boot {4.1,4.2}: unit + property tests and every guardrail
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
 #   Pull requests run the outer versions only (JDK 21 and 27, Boot 4.2, RabbitMQ 4.4); pushes to
@@ -30,8 +30,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # offline: only the warmup job may reach Maven Central (it overrides this)
-  MAVEN_ARGS: -B -ntp -o
+  # No downloads: every repository goes to a blocked mirror, so a gap in the cache fails the build
+  # instead of reaching Maven Central. Not -o: CycloneDX's makeBom silently skips in offline mode.
+  # Only the warmup job overrides this (F-38).
+  MAVEN_ARGS: -B -ntp -s .github/maven-no-downloads.xml
 
 jobs:
   warmup:
@@ -95,7 +97,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
+      # exactly the warmup's cache, read-only; Maven cannot download beyond it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -152,7 +154,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
+      # exactly the warmup's cache, read-only; Maven cannot download beyond it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -197,7 +199,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
+      # exactly the warmup's cache, read-only; Maven cannot download beyond it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -243,7 +245,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
+      # exactly the warmup's cache, read-only; Maven cannot download beyond it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -251,13 +253,10 @@ jobs:
             ~/.m2/wrapper
           key: ${{ needs.warmup.outputs.m2-key }}
           fail-on-cache-miss: true
-      - name: Per-module SBOMs
-        run: ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
-      - name: Aggregate SBOM
-        env:
-          # the aggregate goal refuses offline mode by design; it finds everything in the cache
-          MAVEN_ARGS: -B -ntp
-        run: ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+      - name: Per-module and aggregate SBOMs
+        run: |
+          ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
+          ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-cyclonedx

@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       m2-key:
-        description: the warmup job's Maven cache key; with it CodeQL builds offline (F-38)
+        description: the warmup job's Maven cache key; with it CodeQL builds without downloads (F-38)
         type: string
         required: true
   schedule:
@@ -36,7 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # Called from ci.yml: exactly the warmup's cache, and Maven runs offline (F-38).
+      # Called from ci.yml: exactly the warmup's cache, and Maven cannot download (F-38).
       # Weekly: GitHub drops caches unused for 7 days, so take the newest m2-* cache, if any, and
       # let Maven download what is missing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -54,7 +54,7 @@ jobs:
           queries: security-and-quality
       - name: Build
         env:
-          MAVEN_ARGS: ${{ inputs.m2-key != '' && '-B -ntp -o' || '-B -ntp' }}
+          MAVEN_ARGS: ${{ inputs.m2-key != '' && '-B -ntp -s .github/maven-no-downloads.xml' || '-B -ntp' }}
         run: ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

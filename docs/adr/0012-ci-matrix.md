@@ -16,7 +16,8 @@
   Boot 4.2, RabbitMQ 4.4. **Pushes to `main`, a nightly run and manual runs** run the full matrix
   (6 + 12). Revised 2026-12-20: on PRs the full matrix cost more waiting, and more exposure to Maven
   Central rate limits, than it found; a break in a middle version shows up on `main` within a day.
-* Every job except the cache warm-up runs Maven offline on exactly the warm-up's cache (F-38).
+* Every job except the cache warm-up uses exactly the warm-up's cache and cannot download: a blocked
+  mirror for every repository (`.github/maven-no-downloads.xml`) fails the build on any download (F-38).
 * Branch protection requires only the `ci-ok` gate, never matrix check names (F-34).
 
 ## Consequences
