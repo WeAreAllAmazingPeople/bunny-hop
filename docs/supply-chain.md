@@ -6,7 +6,7 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Scorecard check | Status | Where |
 |---|---|---|
 | Binary-Artifacts | ready | no jars committed; Maven wrapper is script-only, TLA+ tools fetched in CI |
-| Branch-Protection | **manual** | protect `main`: require PR, 1 review, status checks `build`, `integration`, `codeql`, no force push |
+| Branch-Protection | done (owner) | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push |
 | CI-Tests | ready | `.github/workflows/ci.yml` on every PR |
 | CII-Best-Practices | **manual** | register at bestpractices.dev and add the badge |
 | Code-Review | **manual** | enforce reviews via branch protection |
@@ -18,7 +18,7 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Maintained | organic | — |
 | Packaging | not yet | add a release workflow publishing to Maven Central |
 | Pinned-Dependencies | mostly | every action pinned by SHA; Maven wrapper pinned by SHA-256; TLA+ jar by SHA-256. Service images `rabbitmq:4.x` use tags so the matrix can follow patch releases |
-| SAST | ready | `.github/workflows/codeql.yml` (security-and-quality) + Error Prone + SpotBugs |
+| SAST | ready | CodeQL (security-and-quality): `ci.yml` calls `codeql.yml` after the cache warm-up on every push and PR; `codeql.yml` also runs weekly on its own (F-37). Plus Error Prone and SpotBugs |
 | Security-Policy | ready | `SECURITY.md` (states plainly that issues will not be fixed) |
 | Signed-Releases | not yet | sign release artifacts and SBOMs (Sigstore) in the future release workflow |
 | Token-Permissions | ready | every workflow defaults to read-only; write scopes only per job where needed |

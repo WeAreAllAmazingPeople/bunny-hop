@@ -4,6 +4,7 @@
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
 # - quality:     mutation testing (PIT) and the TLA+ model check
 # - sbom:        CycloneDX 1.6 SBOM of the whole project
+# - codeql:      CodeQL SAST (codeql.yml), after warmup so it uses the warm cache
 # - ci-ok:       the one required check: fails unless every job above succeeded (F-34)
 # Actions are pinned to commit SHAs (Dependabot keeps them current). ADR-0012.
 name: ci
@@ -244,13 +245,22 @@ jobs:
             */target/bom.json
           retention-days: 90
 
+  codeql:
+    # CodeQL ran as its own workflow, in parallel with warmup, and missed the cache on every new
+    # key. Called from here it waits for the warm cache; codeql.yml keeps its weekly schedule.
+    needs: warmup
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      contents: read
+      security-events: write
+
   ci-ok:
     # The only check branch protection requires. Matrix check names carry versions (and stay
     # unresolved templates when a job is skipped), so requiring them breaks on every bump (F-34).
     # always(): otherwise a failed job skips this one, and a skipped required check counts as passed.
     name: ci-ok
     if: always()
-    needs: [warmup, build, integration, quality, sbom]
+    needs: [warmup, build, integration, quality, sbom, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
