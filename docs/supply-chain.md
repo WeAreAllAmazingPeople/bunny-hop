@@ -6,20 +6,20 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Scorecard check | Status | Where |
 |---|---|---|
 | Binary-Artifacts | ready | no jars committed; Maven wrapper is script-only, TLA+ tools fetched in CI |
-| Branch-Protection | done (owner) | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push |
+| Branch-Protection | done (owner), 3/10 | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push, no deletion. **3/10 accepted:** the check is tiered and tier 2 requires an approving reviewer; with one maintainer by choice (see Code-Review) up-to-date branches or CODEOWNERS would not count |
 | CI-Tests | ready | `.github/workflows/ci.yml`: outer versions on every PR, full matrix on `main` and nightly |
-| CII-Best-Practices | **manual** | register at bestpractices.dev and add the badge |
-| Code-Review | **manual** | enforce reviews via branch protection |
+| CII-Best-Practices | registered (owner) | [bestpractices.dev project 18424](https://www.bestpractices.dev/projects/18424), OpenSSF Baseline badge in the README. Scorecard counts in progress = 2, passing = 5 |
+| Code-Review | 0/10, **accepted** | decision by the owner: one maintainer, who merges their own PRs (GitHub does not allow approving your own PR). No second maintainer will be recruited just to raise the score: the posture stays honest for an experiment |
 | Contributors | organic | — |
 | Dangerous-Workflow | ready | no `pull_request_target`, no untrusted input in `run:` |
 | Dependency-Update-Tool | ready | `.github/dependabot.yml` (Maven + Actions, grouped) |
-| Fuzzing | not yet | candidate: Jazzer on `ProbeCodec.decode` and `Topology` validation |
+| Fuzzing | 0/10, accepted for now | Scorecard v5.7 only detects OSS-Fuzz, ClusterFuzzLite, or fuzz functions in Go, Haskell, JS/TS, Erlang and C#. A Java fuzz test (Jazzer on `ProbeCodec.decode`) would harden the code but not show; ClusterFuzzLite would show, at the cost of a container-based fuzzing job: postponed, see "Ideas for later" in `TASKS.md` |
 | License | ready | `LICENSE` (PolyForm Noncommercial 1.0.0, code), `LICENSE-DOCS` (CC BY 4.0, docs), `NOTICE`; ADR-0014. Scorecard only checks that a licence file exists |
 | Maintained | organic | — |
 | Packaging | not yet | add a release workflow publishing to Maven Central |
 | Pinned-Dependencies | mostly | every action pinned by SHA; Maven wrapper pinned by SHA-256; TLA+ jar by SHA-256. Service images `rabbitmq:4.x` use tags so the matrix can follow patch releases |
 | SAST | ready | CodeQL (security-and-quality): `ci.yml` calls `codeql.yml` after the cache warm-up on every push and PR; `codeql.yml` also runs weekly on its own (F-37). Plus Error Prone and SpotBugs |
-| Security-Policy | ready | `SECURITY.md` (states plainly that issues will not be fixed) |
+| Security-Policy | ready | `SECURITY.md` states plainly that issues will not be fixed, and links the private vulnerability reporting form (enabled) |
 | Signed-Releases | not yet | sign release artifacts and SBOMs (Sigstore) in the future release workflow |
 | Token-Permissions | ready | every workflow defaults to read-only; write scopes only per job where needed |
 | Vulnerabilities | ready | Dependabot alerts + `dependency-review.yml` on PRs |

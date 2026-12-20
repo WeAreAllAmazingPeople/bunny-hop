@@ -26,7 +26,8 @@
 *Formerly rabbit-pulse.*
 
 [![ci](https://github.com/weareallamazingpeople/bunny-hop/actions/workflows/ci.yml/badge.svg)](https://github.com/weareallamazingpeople/bunny-hop/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/weareallamazingpeople/bunny-hop/badge)](https://scorecard.dev/viewer/?uri=github.com/weareallamazingpeople/bunny-hop)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/WeAreAllAmazingPeople/bunny-hop/badge)](https://scorecard.dev/viewer/?uri=github.com/WeAreAllAmazingPeople/bunny-hop)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/18424/baseline)](https://www.bestpractices.dev/projects/18424)
 ![status: experimental](https://img.shields.io/badge/status-experimental-red)
 ![code: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial%201.0.0-blue)
 ![docs: CC BY 4.0](https://img.shields.io/badge/docs-CC%20BY%204.0-lightgrey)
