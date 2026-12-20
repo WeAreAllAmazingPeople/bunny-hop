@@ -4,6 +4,7 @@
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
 # - quality:     mutation testing (PIT) and the TLA+ model check
 # - sbom:        CycloneDX 1.6 SBOM of the whole project
+# - ci-ok:       the one required check: fails unless every job above succeeded (F-34)
 # Actions are pinned to commit SHAs (Dependabot keeps them current). ADR-0012.
 name: ci
 
@@ -241,3 +242,25 @@ jobs:
             target/bom.xml
             */target/bom.json
           retention-days: 90
+
+  ci-ok:
+    # The only check branch protection requires. Matrix check names carry versions (and stay
+    # unresolved templates when a job is skipped), so requiring them breaks on every bump (F-34).
+    # always(): otherwise a failed job skips this one, and a skipped required check counts as passed.
+    name: ci-ok
+    if: always()
+    needs: [warmup, build, integration, quality, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every CI job succeeded
+        if: >-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped')
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Job results: $RESULTS"
+          exit 1
