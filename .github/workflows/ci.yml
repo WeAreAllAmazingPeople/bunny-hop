@@ -1,8 +1,10 @@
 # CI for rabbit-pulse.
+# - warmup:      fills the Maven cache once; every other job only restores it (F-32)
 # - build:       JDK {21,25,27} x Spring Boot {4.1,4.2}: unit + property tests and every guardrail
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
 # - quality:     mutation testing (PIT) and the TLA+ model check
 # - sbom:        CycloneDX 1.6 SBOM of the whole project
+# - ci-ok:       the one required check: fails unless every job above succeeded (F-34)
 # Actions are pinned to commit SHAs (Dependabot keeps them current). ADR-0012.
 name: ci
 
@@ -24,8 +26,39 @@ env:
   MAVEN_ARGS: -B -ntp
 
 jobs:
+  warmup:
+    # The only job that saves the Maven cache. setup-java's `cache: maven` let whichever job
+    # finished first save one shared key, and a job that skips tests (CodeQL, SBOM) froze a cache
+    # without the test providers, so all 20 matrix jobs downloaded them again (F-32).
+    name: warm the Maven cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          restore-keys: m2-
+      - name: Resolve what every job needs (both Boot versions, test providers, PIT, CycloneDX)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: .github/scripts/warm-maven-cache.sh
+
   build:
     name: build (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }})
+    needs: warmup
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -44,7 +77,14 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          restore-keys: m2-
       - name: Build, test and check (NullAway, Error Prone, SpotBugs, JaCoCo, ArchUnit, golden diagrams)
         run: ./mvnw verify -Dspring-boot.version=${{ matrix.boot }}
       - name: Upload test reports
@@ -59,7 +99,7 @@ jobs:
     name: integration (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }}, RabbitMQ ${{ matrix.rabbitmq }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15 # a normal run takes ~3 min; ITs time out after 3 min each (F-35)
     strategy:
       fail-fast: false
       matrix:
@@ -92,12 +132,20 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          restore-keys: m2-
       - name: Install the modules the integration tests need
         run: >-
           ./mvnw install -pl pulse-rabbitmq,pulse-demo -am -DskipTests
           -Djacoco.skip=true -Dspotbugs.skip=true -Dspring-boot.version=${{ matrix.boot }}
       - name: Broker ITs, broker chaos (rabbitmqctl) and Chaos Monkey
+        timeout-minutes: 10
         env:
           # the service container's id is only known at step level (actionlint, F-23)
           RABBITMQ_CONTAINER: ${{ job.services.rabbitmq.id }}
@@ -129,7 +177,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          restore-keys: m2-
       - name: Mutation testing (fails below 80 % core, 85 % visualizer)
         run: |
           ./mvnw install -pl pulse-core,pulse-visualizer -am -DskipTests
@@ -168,7 +223,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          restore-keys: m2-
       - name: Per-module and aggregate SBOMs
         run: |
           ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
@@ -181,3 +243,25 @@ jobs:
             target/bom.xml
             */target/bom.json
           retention-days: 90
+
+  ci-ok:
+    # The only check branch protection requires. Matrix check names carry versions (and stay
+    # unresolved templates when a job is skipped), so requiring them breaks on every bump (F-34).
+    # always(): otherwise a failed job skips this one, and a skipped required check counts as passed.
+    name: ci-ok
+    if: always()
+    needs: [warmup, build, integration, quality, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every CI job succeeded
+        if: >-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped')
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Job results: $RESULTS"
+          exit 1
