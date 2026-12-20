@@ -226,6 +226,16 @@
         <configuration>
           <skipITs>${skipITs}</skipITs>
           <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+          <!-- F-35: no IT may hang a CI job. Every test and lifecycle method gets 3 minutes; the
+               separate thread lets the timeout fire even when the test is stuck in a blocking call,
+               and the thread dump shows where it was stuck. -->
+          <properties>
+            <configurationParameters>
+              junit.jupiter.execution.timeout.default = 3 m
+              junit.jupiter.execution.timeout.thread.mode.default = SEPARATE_THREAD
+              junit.jupiter.execution.timeout.threaddump.enabled = true
+            </configurationParameters>
+          </properties>
           <includes><include>**/*IT.java</include></includes>
         </configuration>
         <executions>

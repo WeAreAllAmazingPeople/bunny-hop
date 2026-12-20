@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Assumptions;
  */
 public final class RabbitBroker implements AutoCloseable {
   public static final String URI_ENV = "PULSE_BROKER_URI";
+  private static final Duration CTL_TIMEOUT = Duration.ofSeconds(60);
 
   private final Environment environment;
   private final List<Connection> connections = new ArrayList<>();
@@ -66,24 +69,50 @@ public final class RabbitBroker implements AutoCloseable {
     return base + "." + UUID.randomUUID().toString().substring(0, 8);
   }
 
-  /** Runs {@code rabbitmqctl} with the given arguments; fails the test if it fails. */
+  /**
+   * Runs {@code rabbitmqctl} with the given arguments; fails the test if it fails or does not
+   * finish within 60 s. Output goes to a file: reading the pipe to its end first would block for
+   * good on a hung rabbitmqctl or docker exec, before the timeout is ever checked (F-35).
+   */
   public static String ctl(String... args) {
     String ctl = System.getenv().getOrDefault("RABBITMQCTL", "rabbitmqctl");
     List<String> cmd = new ArrayList<>(List.of(ctl));
     cmd.addAll(List.of(args));
+    String what = "rabbitmqctl " + String.join(" ", args);
+    Path log;
+    Process p;
     try {
-      Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-      String out = new String(p.getInputStream().readAllBytes());
-      if (!p.waitFor(60, TimeUnit.SECONDS) || p.exitValue() != 0) {
-        throw new IllegalStateException("rabbitmqctl " + String.join(" ", args) + " failed: " + out);
-      }
-      return out;
+      log = Files.createTempFile("rabbitmqctl", ".log");
+      p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(log.toFile()).start();
     } catch (IOException e) {
       Assumptions.abort("rabbitmqctl not available: " + e.getMessage());
       throw new IllegalStateException(e);
+    }
+    try {
+      boolean finished = p.waitFor(CTL_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+      if (!finished) {
+        p.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+      }
+      String out = Files.readString(log);
+      if (!finished) {
+        throw new IllegalStateException(what + " timed out after " + CTL_TIMEOUT + ": " + out);
+      }
+      if (p.exitValue() != 0) {
+        throw new IllegalStateException(what + " failed: " + out);
+      }
+      return out;
+    } catch (IOException e) {
+      throw new IllegalStateException(what + ": cannot read its output", e);
     } catch (InterruptedException e) {
+      p.destroyForcibly();
       Thread.currentThread().interrupt();
       throw new IllegalStateException(e);
+    } finally {
+      try {
+        Files.deleteIfExists(log);
+      } catch (IOException e) {
+        // a leftover temp file is harmless
+      }
     }
   }
 

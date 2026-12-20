@@ -99,7 +99,7 @@ jobs:
     name: integration (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }}, RabbitMQ ${{ matrix.rabbitmq }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15 # a normal run takes ~3 min; ITs time out after 3 min each (F-35)
     strategy:
       fail-fast: false
       matrix:
@@ -145,6 +145,7 @@ jobs:
           ./mvnw install -pl pulse-rabbitmq,pulse-demo -am -DskipTests
           -Djacoco.skip=true -Dspotbugs.skip=true -Dspring-boot.version=${{ matrix.boot }}
       - name: Broker ITs, broker chaos (rabbitmqctl) and Chaos Monkey
+        timeout-minutes: 10
         env:
           # the service container's id is only known at step level (actionlint, F-23)
           RABBITMQ_CONTAINER: ${{ job.services.rabbitmq.id }}
