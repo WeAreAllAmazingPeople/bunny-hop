@@ -12,8 +12,15 @@
 * `sbom` (once): aggregate CycloneDX SBOM as an artifact.
 * Boot is switched with `-Dspring-boot.version` (BOM import), verified to resolve 4.1.4 / Spring 7.0.12.
 * `fail-fast: false`: one red cell must not hide the others.
+* **Pull requests run the outer versions only** (2 build + 2 integration jobs): JDK 21 and 27,
+  Boot 4.2, RabbitMQ 4.4. **Pushes to `main`, a nightly run and manual runs** run the full matrix
+  (6 + 12). Revised 2026-12-20: on PRs the full matrix cost more waiting, and more exposure to Maven
+  Central rate limits, than it found; a break in a middle version shows up on `main` within a day.
+* Every job except the cache warm-up runs Maven offline on exactly the warm-up's cache (F-38).
+* Branch protection requires only the `ci-ok` gate, never matrix check names (F-34).
 
 ## Consequences
 + Every axis was run locally before CI existed (F-26).
 − Boot patch versions are pinned in the workflow; Dependabot cannot bump matrix values (F-28).
-− 12 integration jobs × ~3 min: acceptable for PRs to `main`.
+− A PR can merge with a break that only JDK 25, Boot 4.1 or RabbitMQ 4.3 would have shown; the
+  push to `main` and the nightly run catch it after the merge, not before.

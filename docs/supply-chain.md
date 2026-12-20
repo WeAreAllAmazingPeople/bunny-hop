@@ -7,7 +7,7 @@ Some checks can only be satisfied by repository settings or by people; those are
 |---|---|---|
 | Binary-Artifacts | ready | no jars committed; Maven wrapper is script-only, TLA+ tools fetched in CI |
 | Branch-Protection | done (owner) | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push |
-| CI-Tests | ready | `.github/workflows/ci.yml` on every PR |
+| CI-Tests | ready | `.github/workflows/ci.yml`: outer versions on every PR, full matrix on `main` and nightly |
 | CII-Best-Practices | **manual** | register at bestpractices.dev and add the badge |
 | Code-Review | **manual** | enforce reviews via branch protection |
 | Contributors | organic | — |

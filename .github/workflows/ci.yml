@@ -1,7 +1,10 @@
 # CI for bunny-hop.
-# - warmup:      fills the Maven cache once; every other job only restores it (F-32)
+# - warmup:      the only job that talks to Maven Central: fills the Maven cache and hands its key to
+#                every other job, which restores exactly that key and runs Maven offline (F-32, F-38)
 # - build:       JDK {21,25,27} x Spring Boot {4.1,4.2}: unit + property tests and every guardrail
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
+#   Pull requests run the outer versions only (JDK 21 and 27, Boot 4.2, RabbitMQ 4.4); pushes to
+#   main, the nightly run and manual runs run the full matrix (ADR-0012).
 # - quality:     mutation testing (PIT) and the TLA+ model check
 # - sbom:        CycloneDX 1.6 SBOM of the whole project
 # - codeql:      CodeQL SAST (codeql.yml), after warmup so it uses the warm cache
@@ -14,17 +17,21 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '23 1 * * *' # nightly full matrix on main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # a newer push to a PR replaces its running CI; runs on main (push, nightly) always finish
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  MAVEN_ARGS: -B -ntp
+  # offline: only the warmup job may reach Maven Central (it overrides this)
+  MAVEN_ARGS: -B -ntp -o
 
 jobs:
   warmup:
@@ -34,6 +41,10 @@ jobs:
     name: warm the Maven cache
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      MAVEN_ARGS: -B -ntp
+    outputs:
+      m2-key: ${{ steps.key.outputs.key }}
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -45,13 +56,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Everything that decides what Maven downloads; not ci.yml, so editing the workflow does
+      # not force a fresh download.
+      - id: key
+        run: echo "key=m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/scripts/warm-maven-cache.sh') }}" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
+          key: ${{ steps.key.outputs.key }}
           restore-keys: m2-
       - name: Resolve what every job needs (both Boot versions, test providers, PIT, CycloneDX)
         if: steps.cache.outputs.cache-hit != 'true'
@@ -67,6 +82,8 @@ jobs:
       matrix:
         java: ['21', '25', '27']
         boot: ['4.1.4', '4.2.1']
+        # pull requests: the outer versions only (ADR-0012)
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"java":"25"},{"boot":"4.1.4"}]' || '[]') }}
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -78,14 +95,14 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
-          restore-keys: m2-
+          key: ${{ needs.warmup.outputs.m2-key }}
+          fail-on-cache-miss: true
       - name: Build, test and check (NullAway, Error Prone, SpotBugs, JaCoCo, ArchUnit, golden diagrams)
         run: ./mvnw verify -Dspring-boot.version=${{ matrix.boot }}
       - name: Upload test reports
@@ -98,7 +115,7 @@ jobs:
 
   integration:
     name: integration (JDK ${{ matrix.java }}, Boot ${{ matrix.boot }}, RabbitMQ ${{ matrix.rabbitmq }})
-    needs: build
+    needs: [warmup, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15 # a normal run takes ~3 min; ITs time out after 3 min each (F-35)
     strategy:
@@ -107,6 +124,8 @@ jobs:
         java: ['21', '25', '27']
         boot: ['4.1.4', '4.2.1']
         rabbitmq: ['4.3', '4.4']
+        # pull requests: the outer versions only (ADR-0012)
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"java":"25"},{"boot":"4.1.4"},{"rabbitmq":"4.3"}]' || '[]') }}
     services:
       rabbitmq:
         image: rabbitmq:${{ matrix.rabbitmq }}
@@ -133,14 +152,14 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
-          restore-keys: m2-
+          key: ${{ needs.warmup.outputs.m2-key }}
+          fail-on-cache-miss: true
       - name: Install the modules the integration tests need
         run: >-
           ./mvnw install -pl pulse-rabbitmq,pulse-demo -am -DskipTests
@@ -161,7 +180,7 @@ jobs:
 
   quality:
     name: mutation testing + TLA+
-    needs: build
+    needs: [warmup, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -178,14 +197,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
-          restore-keys: m2-
+          key: ${{ needs.warmup.outputs.m2-key }}
+          fail-on-cache-miss: true
       - name: Mutation testing (fails below 80 % core, 85 % visualizer)
         run: |
           ./mvnw install -pl pulse-core,pulse-visualizer -am -DskipTests
@@ -210,7 +229,7 @@ jobs:
 
   sbom:
     name: SBOM (CycloneDX)
-    needs: build
+    needs: [warmup, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -224,18 +243,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      # exactly the warmup's cache, read-only; Maven runs offline on it (F-32, F-38)
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
-          restore-keys: m2-
-      - name: Per-module and aggregate SBOMs
-        run: |
-          ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
-          ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+          key: ${{ needs.warmup.outputs.m2-key }}
+          fail-on-cache-miss: true
+      - name: Per-module SBOMs
+        run: ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
+      - name: Aggregate SBOM
+        env:
+          # the aggregate goal refuses offline mode by design; it finds everything in the cache
+          MAVEN_ARGS: -B -ntp
+        run: ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-cyclonedx
@@ -250,6 +272,8 @@ jobs:
     # key. Called from here it waits for the warm cache; codeql.yml keeps its weekly schedule.
     needs: warmup
     uses: ./.github/workflows/codeql.yml
+    with:
+      m2-key: ${{ needs.warmup.outputs.m2-key }}
     permissions:
       contents: read
       security-events: write
