@@ -3,6 +3,7 @@ package io.rabbitpulse.demo;
 import static io.rabbitpulse.demo.DemoCluster.INVOICE_FLOW;
 import static io.rabbitpulse.demo.DemoCluster.ORDER_FLOW;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import io.rabbitpulse.core.api.Depth;
 import io.rabbitpulse.core.api.RouteHealth;
@@ -89,7 +90,9 @@ class BrokerChaosIT {
   void memoryAlarmBlocksPublishersAndPulseNotices() {
     try {
       RabbitBroker.ctl("set_vm_memory_high_watermark", "absolute", "1000000");
-      RouteHealth h = cluster.check("orders", ORDER_FLOW);
+      // F-36: a blocked publish used to hang this on-demand check for good
+      RouteHealth h = assertTimeoutPreemptively(
+          Duration.ofSeconds(30), () -> cluster.check("orders", ORDER_FLOW));
       assertThat(h.status()).as(h.detail()).isNotEqualTo(Status.UP);
     } finally {
       RabbitBroker.ctl("set_vm_memory_high_watermark", "0.6");

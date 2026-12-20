@@ -24,8 +24,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +38,10 @@ import org.slf4j.LoggerFactory;
  * {@link ProbeTransport} over the RabbitMQ AMQP 1.0 Java client. Uses a connection it does not
  * own (the application's), one anonymous publisher with per-message addresses, and declares only
  * probe lanes ({@code pulse.*}) — never business resources.
+ *
+ * <p>Publishing runs on the transport's own thread, so a caller waits at most the publish timeout
+ * even when the client's publish call itself blocks (broker flow control, resource alarm; F-36).
+ * At most that one thread is ever stuck, and a probe whose caller gave up is never sent later.
  */
 public final class AmqpProbeTransport implements ProbeTransport {
   static final String STREAM_FILTER_ANNOTATION = "x-stream-filter-value";
@@ -44,6 +52,7 @@ public final class AmqpProbeTransport implements ProbeTransport {
   private final String reply;
   private final Management management;
   private final Publisher publisher;
+  private final ExecutorService publishing;
   private final Set<String> declared = ConcurrentHashMap.newKeySet();
   private final Map<String, ProbeLane> waitingToConsume = new ConcurrentHashMap<>();
   private final List<Consumer> consumers = new CopyOnWriteArrayList<>();
@@ -55,6 +64,11 @@ public final class AmqpProbeTransport implements ProbeTransport {
     this.reply = "pulse.reply." + service + "." + UUID.randomUUID().toString().substring(0, 8);
     this.management = connection.management();
     this.publisher = connection.publisherBuilder().publishTimeout(options.publishTimeout()).build();
+    this.publishing = Executors.newSingleThreadExecutor(task -> {
+      Thread t = new Thread(task, "pulse-publish-" + service);
+      t.setDaemon(true);
+      return t;
+    });
   }
 
   @Override
@@ -191,19 +205,42 @@ public final class AmqpProbeTransport implements ProbeTransport {
   }
 
   private void send(Message message, String destination) throws TransportException {
+    Duration timeout = options.publishTimeout();
     CompletableFuture<Publisher.Status> status = new CompletableFuture<>();
+    AtomicBoolean handedOver = new AtomicBoolean();
     try {
-      publisher.publish(message, context -> status.complete(context.status()));
-      Publisher.Status s =
-          status.get(options.publishTimeout().toMillis(), TimeUnit.MILLISECONDS);
+      publishing.execute(() -> {
+        if (status.isDone()) {
+          return; // the caller gave up while this waited: never send a stale probe
+        }
+        try {
+          publisher.publish(message, context -> status.complete(context.status()));
+          handedOver.set(true);
+        } catch (RuntimeException e) {
+          status.completeExceptionally(e);
+        }
+      });
+    } catch (RejectedExecutionException e) {
+      throw new TransportException("publish to '" + destination + "' refused: transport closed", e);
+    }
+    try {
+      Publisher.Status s = status.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
       if (s != Publisher.Status.ACCEPTED) {
         throw new TransportException("publish to '" + destination + "' was " + s);
       }
-    } catch (AmqpException | ExecutionException e) {
-      throw new TransportException("publish to '" + destination + "' failed: " + e.getMessage(), e);
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause() == null ? e : e.getCause();
+      throw new TransportException(
+          "publish to '" + destination + "' failed: " + cause.getMessage(), cause);
     } catch (TimeoutException e) {
+      status.cancel(false);
+      if (!handedOver.get()) {
+        throw new TransportException("publish to '" + destination + "' blocked for " + timeout
+            + " (broker flow control or a resource alarm?)", e);
+      }
       throw new TransportException("publish to '" + destination + "' not confirmed in time", e);
     } catch (InterruptedException e) {
+      status.cancel(false);
       Thread.currentThread().interrupt();
       throw new TransportException("interrupted while publishing to '" + destination + "'", e);
     }
@@ -215,6 +252,7 @@ public final class AmqpProbeTransport implements ProbeTransport {
 
   @Override
   public void close() {
+    publishing.shutdownNow(); // frees a publish stuck in the client
     for (AutoCloseable c : consumers) {
       quietly(c);
     }

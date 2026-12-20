@@ -1,13 +1,13 @@
-# SAST (Scorecard "SAST" check): CodeQL on every push and PR, plus weekly.
+# SAST (Scorecard "SAST" check): CodeQL.
+# - pushes and PRs: called by ci.yml after its warmup job, so the Maven cache is always warm (F-32)
+# - weekly on main: scheduled here, independent of ci.yml (new queries find new issues in old code)
 name: codeql
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: '41 3 * * 3'
+  workflow_dispatch:
 
 permissions:
   contents: read
