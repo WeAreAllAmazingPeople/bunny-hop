@@ -1,4 +1,4 @@
-# rabbit-pulse — Architecture
+# bunny-hop — Architecture
 
 > A functional heartbeat for RabbitMQ 4 topologies. Real probes travel real routes; every hop sends a
 > signed receipt; the origin turns receipts into a verdict that says **whether** and **where** a route broke.

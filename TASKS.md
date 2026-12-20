@@ -1,4 +1,4 @@
-# rabbit-pulse — Tasks
+# bunny-hop — Tasks
 
 Each task is done test-first. "Done" = tests written first and seen failing, then green,
 guardrails green (`mvn verify`), TDD log entry, findings recorded.

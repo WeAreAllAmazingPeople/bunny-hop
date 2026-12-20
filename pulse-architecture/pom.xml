@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>io.rabbitpulse</groupId><artifactId>rabbit-pulse-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+  <parent><groupId>be.amazingpeople</groupId><artifactId>bunny-hop-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>pulse-architecture</artifactId>
   <name>pulse-architecture</name>
   <description>ArchUnit rules enforcing module and package boundaries (Constitution Art. V).</description>
@@ -10,12 +10,12 @@
     <jacoco.branch.min>0.00</jacoco.branch.min>
   </properties>
   <dependencies>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-core</artifactId></dependency>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-testkit</artifactId></dependency>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-visualizer</artifactId></dependency>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-rabbitmq</artifactId></dependency>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-spring-boot-starter</artifactId></dependency>
-    <dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-demo</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-core</artifactId></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-testkit</artifactId></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-visualizer</artifactId></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-rabbitmq</artifactId></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-spring-boot-starter</artifactId></dependency>
+    <dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-demo</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-autoconfigure</artifactId><scope>test</scope></dependency>
   </dependencies>

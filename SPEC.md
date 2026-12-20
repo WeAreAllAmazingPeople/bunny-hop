@@ -1,4 +1,4 @@
-# rabbit-pulse — SPEC
+# bunny-hop — SPEC
 
 *A functional heartbeat for RabbitMQ 4 messaging topologies (AMQP 1.0, queues and streams).*
 
@@ -8,7 +8,7 @@ about whether a message published by service A still reaches service C through e
 quorum queue Q, service B and stream S — today, in production, without disturbing the
 business messages flowing through the same pipes.
 
-rabbit-pulse sends **real probe messages along real routes**, collects **hop receipts**,
+bunny-hop sends **real probe messages along real routes**, collects **hop receipts**,
 and turns them into a health verdict that says *whether* a route works and *where* it broke.
 
 ## 2. Vocabulary

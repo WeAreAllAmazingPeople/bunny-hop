@@ -1,4 +1,4 @@
-# CI for rabbit-pulse.
+# CI for bunny-hop.
 # - warmup:      fills the Maven cache once; every other job only restores it (F-32)
 # - build:       JDK {21,25,27} x Spring Boot {4.1,4.2}: unit + property tests and every guardrail
 # - integration: the same x RabbitMQ {4.3,4.4}: broker ITs, broker chaos, Chaos Monkey
