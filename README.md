@@ -93,7 +93,9 @@ The Lottie map animates a probe along every route and stops it at the break.
 
 ## CI
 GitHub Actions runs JDK 21/25/27 × Spring Boot 4.1/4.2 for the build, × RabbitMQ 4.3/4.4 for the
-broker and chaos tests (18 jobs), plus mutation testing, TLA+, SBOM, CodeQL and OpenSSF Scorecard.
+broker and chaos tests (18 jobs) on every push to `main` and nightly; pull requests run the outer
+versions only (4 jobs). Plus mutation testing, TLA+, SBOM, CodeQL and OpenSSF Scorecard. Only the
+cache warm-up job downloads from Maven Central; every other job is blocked from downloading.
 See [ADR-0012](docs/adr/0012-ci-matrix.md) and [supply chain](docs/supply-chain.md).
 
 ## Evidence (this build)

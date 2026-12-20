@@ -28,3 +28,9 @@ guardrails green (`mvn verify`), TDD log entry, findings recorded.
 | T20 | `/actuator/pulsetopology/{format}` + golden diagrams from `application.yml` | starter, demo | docs never drift |
 | T21 | CycloneDX SBOM per module, aggregate, `/actuator/sbom` | all | ADR-0013 |
 | T22 | CI matrix JDK × Boot × RabbitMQ, mutation, TLA+, SBOM; Scorecard, CodeQL, Dependabot | .github | ADR-0012, ADR-0013 |
+
+## Ideas for later (not planned)
+| Idea | Why | Priority |
+|---|---|---|
+| **Prebuilt CI image** with the Maven dependencies already inside, pulled from GitHub's container registry | CI would not depend on Maven Central or on the Actions cache at all; the image becomes a pinned, reviewable set of dependencies. Costs: building and maintaining the image. | low |
+| **maven-lockfile** (pinned versions and checksums of every dependency, checked in CI) | Supply chain: the build fails if a dependency or its checksum changes unexpectedly, the way lockfiles work in npm or Cargo. It does not reduce downloads. | — |

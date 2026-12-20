@@ -5,6 +5,11 @@ name: codeql
 
 on:
   workflow_call:
+    inputs:
+      m2-key:
+        description: the warmup job's Maven cache key; with it CodeQL builds without downloads (F-38)
+        type: string
+        required: true
   schedule:
     - cron: '41 3 * * 3'
   workflow_dispatch:
@@ -31,20 +36,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # read-only: only ci.yml's warmup job writes this cache (F-32)
+      # Called from ci.yml: exactly the warmup's cache, and Maven cannot download (F-38).
+      # Weekly: GitHub drops caches unused for 7 days, so take the newest m2-* cache, if any, and
+      # let Maven download what is missing.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: m2-${{ hashFiles('**/pom.xml', '.mvn/**', '.github/workflows/ci.yml') }}
-          restore-keys: m2-
+          key: ${{ inputs.m2-key || format('m2-{0}', hashFiles('**/pom.xml', '.mvn/**', '.github/scripts/warm-maven-cache.sh')) }}
+          restore-keys: ${{ inputs.m2-key == '' && 'm2-' || '' }}
+          fail-on-cache-miss: ${{ inputs.m2-key != '' }}
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
           queries: security-and-quality
       - name: Build
+        env:
+          MAVEN_ARGS: ${{ inputs.m2-key != '' && '-B -ntp -s .github/maven-no-downloads.xml' || '-B -ntp' }}
         run: ./mvnw install -DskipTests -Djacoco.skip=true -Dspotbugs.skip=true
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

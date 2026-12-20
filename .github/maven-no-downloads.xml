@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CI jobs other than the cache warm-up may not download anything (F-38). Every repository is
+     mirrored to a blocked mirror: Maven stays "online" (CycloneDX's makeBom refuses offline mode and
+     silently skips), but any download attempt fails the build at once. The id must be "central":
+     Maven only trusts cached files that came from a repository with the same id. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <mirrors>
+    <mirror>
+      <id>central</id>
+      <name>CI jobs use only the warm-up's cache</name>
+      <mirrorOf>*</mirrorOf>
+      <url>https://no-downloads-in-ci.invalid/</url>
+      <blocked>true</blocked>
+    </mirror>
+  </mirrors>
+</settings>
