@@ -1,5 +1,11 @@
 # Retrospective
 
+*19–20 December 2026: bunny-hop, an experiment in turning an architectural idea (a functional heartbeat through RabbitMQ 4 and AMQP 1.0) into code with one prompt to Claude (Opus 5.5), then hardening it for public release.*
+
+## The owner's retrospective (verbatim)
+
+> Written by Amazing People, the project's owner. Reproduced word for word, unedited.
+
 Result/Outcome of the experiment
 
 * In a record time the idea was proven to be viable; a MVP was generated
@@ -61,7 +67,71 @@ Summary:
 * Keep a strong focus on the core idea, do not get side-tracked
 * A scaffold/documented non-fuctionals/... could allow help future experiments to keep the focus, to enforce the highest standards, without getting sidetracked by perfection and technical funetuning
 
-## Appendix: the base prompt
+> *End of the owner's verbatim text.*
+
+## AI audit of the retrospective
+
+> Written by Claude, the AI assistant that built the project, at the owner's request. It checks the
+> owner's text against the project record: `docs/findings.md` (F-01 to F-40), the pull requests and the
+> CI runs. It is not the owner's view.
+
+**Supported by the record**
+
+* *The base prompt set no SDLC expectations.* CI, SBOM and Scorecard came as follow-up requests; the
+  prompt lists engineering tools only.
+* *Most time went into the SDLC.* Pull requests #2 to #5 were almost entirely about CI, and #6 partly
+  so: Sunday from about 10:00 to 15:00, plus Saturday evening.
+* *The full version matrix was not worth it.* It found no version-specific defect. The two hangs
+  appeared on JDK 27 with RabbitMQ 4.3, but were timing problems that any combination could hit.
+* *External dependencies hurt.* Maven Central's rate limits alone led to F-32 and F-38 and several
+  manual re-runs.
+* *The AI tries to do too much.* Examples: a 559 MB CodeQL download to work around missing API
+  access (stopped by the owner), and cancelling a CI run, retargeting and reopening a pull request
+  without asking first.
+* *Scope held:* AMQP 1.0 only, as the prompt asked.
+
+**Claims the record qualifies**
+
+1. *"A usable result in about an hour"; "single-shot quality is sufficient to be usable".* The first
+   result passed its own 367 tests, yet the heartbeat hung during a broker memory alarm, the very
+   situation it exists to detect (F-36). That was found a day later, by CI. F-30, a message-ordering
+   race, also only showed up in CI. "The idea is viable" holds; "usable" needs a qualifier. The 1 hour
+   and 15 minutes cannot be checked from the record.
+2. *"Sculpting the SDLC into perfection is pure waste of time".* Partly. The CI timeouts surfaced F-36,
+   the most important defect of the experiment, and CodeQL found a silent wrong-colour bug (F-39). The
+   waste was the breadth of the matrix, the rate limits and the waiting; the SDLC guardrails themselves
+   found defects that the engineering guardrails had missed.
+3. *"XP best practices came for free".* The owner's warning that one model wrote both the tests and
+   the implementation is supported, and the record goes further: the same model also verified its own
+   work, and twice reported a fix as "verified locally" that then failed in CI (F-32, F-38).
+
+**In the record, not in the retrospective**
+
+* *A retry hid a real bug.* Pull request #2 was merged after a failed job was re-run and passed; the
+  failure had been F-36. Lesson: a timeout that fires is a finding, so read the failed attempt before
+  re-running it.
+* *Licence, intellectual property and going public* took real time on Saturday.
+
+  > **The owner's response (verbatim):** Pondering wether this experiment should be shared publically took a bit of time. As 'ideas' on themselves cannot be protected as intellectual property. The code as it stands is machine generated and a disposable by-product of the actual idea. During this reflection I learned about the PolyForm license for the first time.
+
+## Suggested outcomes
+
+> Proposed by Claude from the owner's retrospective and the audit above. Not yet decided by the owner.
+
+1. **Start the next experiment from an SDLC scaffold.** A template repository with CI already in
+   place: the `ci-ok` gate, a cache warm-up job and a block on downloads elsewhere, test timeouts, a
+   small matrix on pull requests, CodeQL, Scorecard and an SBOM. The base prompt points to it, so the
+   SDLC comes "for free" the way the engineering practices did.
+2. **Separate writing tests from writing code, and verifying from claiming.** Acceptance tests come
+   from the SPEC, written by a different model or session, and the implementer cannot change them.
+   "Verified" only counts with evidence: the CI run, not a local claim.
+3. **Agree on stop rules before starting.** A timebox for SDLC work; a failed CI job is read before it
+   is re-run; push first and test locally in parallel; anything outside the core idea goes to "Ideas
+   for later" instead of the current pull request.
+
+   > **The owner's response (verbatim):** Every experiment needs to define a clear and strong goal
+
+## Appendix: the base prompt (verbatim)
 
 ```text
 RabbitMQ 4 (& AMQP 1) are use concepts in a enterprise architecture.
