@@ -6,10 +6,10 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Scorecard check | Status | Where |
 |---|---|---|
 | Binary-Artifacts | ready | no jars committed; Maven wrapper is script-only, TLA+ tools fetched in CI |
-| Branch-Protection | done (owner), 3/10 | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push, no deletion. **Capped at 3 while there is one maintainer:** the check is tiered and tier 2 requires an approving reviewer, which GitHub does not allow for your own PR, so up-to-date branches or CODEOWNERS would not count yet |
+| Branch-Protection | done (owner), 3/10 | ruleset on `main`: require a PR; the one required CI check is the `ci-ok` gate (source: GitHub Actions), never the versioned matrix checks (F-34); no force push, no deletion. **3/10 accepted:** the check is tiered and tier 2 requires an approving reviewer; with one maintainer by choice (see Code-Review) up-to-date branches or CODEOWNERS would not count |
 | CI-Tests | ready | `.github/workflows/ci.yml`: outer versions on every PR, full matrix on `main` and nightly |
-| CII-Best-Practices | **manual** | register at bestpractices.dev (in progress = 2, passing = 5) and add the badge |
-| Code-Review | 0/10, accepted | one maintainer: GitHub does not allow approving your own PR. Recruit a reviewer to change this |
+| CII-Best-Practices | **manual** | owner registers at bestpractices.dev (in progress = 2, passing = 5) and adds the badge. A custom email account works too, so no GitHub authorization is needed |
+| Code-Review | 0/10, **accepted** | decision by the owner: one maintainer, who merges their own PRs (GitHub does not allow approving your own PR). No second maintainer will be recruited just to raise the score: the posture stays honest for an experiment |
 | Contributors | organic | — |
 | Dangerous-Workflow | ready | no `pull_request_target`, no untrusted input in `run:` |
 | Dependency-Update-Tool | ready | `.github/dependabot.yml` (Maven + Actions, grouped) |
