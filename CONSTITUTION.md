@@ -1,4 +1,4 @@
-# rabbit-pulse — Constitution
+# bunny-hop — Constitution
 
 These are the non-negotiable rules for this codebase. The SPEC says *what* we build;
 this document says *how we are allowed to build it*. A change that breaks an

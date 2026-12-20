@@ -1,7 +1,7 @@
 # ⚠️ EXPERIMENTAL IMPLEMENTATION — NOT FOR PRODUCTION USE ⚠️
 
 > [!CAUTION]
-> **bunny-hop (formerly rabbit-pulse) is an experimental implementation of an architectural idea:** a functional heartbeat
+> **bunny-hop is an experimental implementation of an architectural idea:** a functional heartbeat
 > that proves messages still get through a RabbitMQ topology. The idea is the point; this code is one
 > attempt at it. It was designed and built by an AI assistant (Claude) in a single working session,
 > as an exploration of XP, TDD and formal methods applied to messaging health.
@@ -23,11 +23,10 @@
 
 # bunny-hop
 
-*Formerly rabbit-pulse.* The code, modules, packages and the GitHub repository still carry the old
-name (`io.rabbitpulse`, `pulse-*`, `rabbit-pulse`) until they are renamed.
+*Formerly rabbit-pulse.*
 
-[![ci](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/weareallamazingpeople/rabbit-pulse/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/weareallamazingpeople/rabbit-pulse/badge)](https://scorecard.dev/viewer/?uri=github.com/weareallamazingpeople/rabbit-pulse)
+[![ci](https://github.com/weareallamazingpeople/bunny-hop/actions/workflows/ci.yml/badge.svg)](https://github.com/weareallamazingpeople/bunny-hop/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/weareallamazingpeople/bunny-hop/badge)](https://scorecard.dev/viewer/?uri=github.com/weareallamazingpeople/bunny-hop)
 ![status: experimental](https://img.shields.io/badge/status-experimental-red)
 ![code: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial%201.0.0-blue)
 ![docs: CC BY 4.0](https://img.shields.io/badge/docs-CC%20BY%204.0-lightgrey)
@@ -53,7 +52,7 @@ GET /actuator/pulse
 
 ## Use it
 ```xml
-<dependency><groupId>io.rabbitpulse</groupId><artifactId>pulse-spring-boot-starter</artifactId></dependency>
+<dependency><groupId>be.amazingpeople</groupId><artifactId>pulse-spring-boot-starter</artifactId></dependency>
 ```
 ```yaml
 pulse:
@@ -116,7 +115,7 @@ Copyright 2026 Amazing People. Dual-licensed by path, see [NOTICE](NOTICE):
 
 * **The ideas and the way of working** (this README, `CONSTITUTION.md`, `SPEC.md`, `TASKS.md`,
   `docs/`, `specs/`): [CC BY 4.0](LICENSE-DOCS). Share and adapt them, also commercially, with credit:
-  *"bunny-hop (formerly rabbit-pulse) by Amazing People, CC BY 4.0"*.
+  *"bunny-hop by Amazing People, CC BY 4.0"*.
 * **The code** (everything else): [PolyForm Noncommercial 1.0.0](LICENSE). Use, change and share it
   for noncommercial purposes; ask for anything commercial.
 

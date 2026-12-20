@@ -25,4 +25,4 @@ done
 ./mvnw org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
 
 # Don't cache this project's own snapshots.
-rm -rf "${HOME}/.m2/repository/io/rabbitpulse"
+rm -rf "${HOME}/.m2/repository/be/amazingpeople"

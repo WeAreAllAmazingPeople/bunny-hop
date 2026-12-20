@@ -1,6 +1,6 @@
 --------------------------- MODULE PulseProtocol ---------------------------
 (***************************************************************************)
-(* Formal model of the rabbit-pulse probe / receipt protocol.               *)
+(* Formal model of the bunny-hop probe / receipt protocol.               *)
 (*                                                                         *)
 (* One origin sends probe rounds along a route of `Hops` hops. The consumer *)
 (* of each hop (a relay) sends a signed receipt back to the origin and       *)
