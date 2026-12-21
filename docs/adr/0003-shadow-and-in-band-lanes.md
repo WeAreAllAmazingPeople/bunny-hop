@@ -1,6 +1,8 @@
 # ADR-0003: Two lanes per hop — SHADOW (default) and IN_BAND (opt-in)
 * Status: accepted · Date: 2026-12-19 · Decided with the product owner (question 2)
 
+> Amended by [ADR-0016](0016-what-up-proves.md) (2026-12-21): what SHADOW proves, and topic exchanges.
+
 ## Context
 "Probes must never interfere with business messages" competes with "prove the business path".
 

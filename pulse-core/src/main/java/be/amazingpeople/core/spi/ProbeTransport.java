@@ -19,8 +19,14 @@ public interface ProbeTransport extends AutoCloseable {
    */
   void open(List<ProbeLane> lanes, InboundSink sink);
 
-  /** Verifies the business endpoint exists (and its exchange, if any). */
+  /** Verifies the business queue or stream exists. Says nothing about bindings to it. */
   void verify(Endpoint endpoint) throws TransportException;
+
+  /**
+   * {@link #verify}, and for a queue also that a business consumer is attached right now. A
+   * stream's readers cannot be told apart from the library's own, so streams are only verified.
+   */
+  void verifyConsumed(Endpoint endpoint) throws TransportException;
 
   /** Publishes and waits for the broker's confirmation. {@code ttl} bounds the probe's life. */
   void publish(ProbeLane lane, WireMessage message, Duration ttl) throws TransportException;

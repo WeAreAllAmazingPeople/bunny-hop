@@ -74,13 +74,17 @@ Summary:
 > Written by Claude, the AI assistant that built the project, at the owner's request. It checks the
 > owner's text against the project record: `docs/findings.md` (F-01 to F-40), the pull requests and the
 > CI runs. It is not the owner's view.
+>
+> *Corrected on 21 December 2026 after a review by a newer model (Claude Opus 5.6): the first result had
+> 310 tests, not 367; the one-hour lead time can be confirmed; #3 and #4 were not mainly about CI. That
+> review also found that UP could be false on the default lane (F-41 to F-45).*
 
 **Supported by the record**
 
 * *The base prompt set no SDLC expectations.* CI, SBOM and Scorecard came as follow-up requests; the
   prompt lists engineering tools only.
-* *Most time went into the SDLC.* Pull requests #2 to #5 were almost entirely about CI, and #6 partly
-  so: Sunday from about 10:00 to 15:00, plus Saturday evening.
+* *Most time went into the SDLC.* Pull requests #2 and #5 were about CI, #3 and #6 partly so (#4 was
+  the rename): Sunday from about 10:00 to 15:00, plus Saturday evening.
 * *The full version matrix was not worth it.* It found no version-specific defect. The two hangs
   appeared on JDK 27 with RabbitMQ 4.3, but were timing problems that any combination could hit.
 * *External dependencies hurt.* Maven Central's rate limits alone led to F-32 and F-38 and several
@@ -93,10 +97,11 @@ Summary:
 **Claims the record qualifies**
 
 1. *"A usable result in about an hour"; "single-shot quality is sufficient to be usable".* The first
-   result passed its own 367 tests, yet the heartbeat hung during a broker memory alarm, the very
+   result passed its own 310 tests, yet the heartbeat hung during a broker memory alarm, the very
    situation it exists to detect (F-36). That was found a day later, by CI. F-30, a message-ordering
-   race, also only showed up in CI. "The idea is viable" holds; "usable" needs a qualifier. The 1 hour
-   and 15 minutes cannot be checked from the record.
+   race, also only showed up in CI. "The idea is viable" holds; "usable" needs a qualifier. The "approx.
+   1h" is confirmed by the record: prompt at 04:31, first complete version committed at 05:33. The 15
+   minutes of human time cannot be checked.
 2. *"Sculpting the SDLC into perfection is pure waste of time".* Partly. The CI timeouts surfaced F-36,
    the most important defect of the experiment, and CodeQL found a silent wrong-colour bug (F-39). The
    waste was the breadth of the matrix, the rate limits and the waiting; the SDLC guardrails themselves

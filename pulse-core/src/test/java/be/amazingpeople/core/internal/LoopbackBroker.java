@@ -22,6 +22,7 @@ final class LoopbackBroker {
   final Map<String, List<InboundSink>> consumers = new ConcurrentHashMap<>();
   final Map<String, Consumer<Map<String, String>>> businessConsumers = new ConcurrentHashMap<>();
   final Set<String> missing = ConcurrentHashMap.newKeySet();
+  final Set<String> withoutConsumer = ConcurrentHashMap.newKeySet();
   final Set<String> blackholes = ConcurrentHashMap.newKeySet();
   final Set<String> rejecting = ConcurrentHashMap.newKeySet();
   final List<String> published = new CopyOnWriteArrayList<>();
@@ -73,6 +74,14 @@ final class LoopbackBroker {
     public void verify(Endpoint endpoint) throws TransportException {
       if (missing.contains(endpoint.name())) {
         throw new TransportException("queue '" + endpoint.name() + "' not found");
+      }
+    }
+
+    @Override
+    public void verifyConsumed(Endpoint endpoint) throws TransportException {
+      verify(endpoint);
+      if (withoutConsumer.contains(endpoint.name())) {
+        throw new TransportException("queue '" + endpoint.name() + "' has no consumer");
       }
     }
 

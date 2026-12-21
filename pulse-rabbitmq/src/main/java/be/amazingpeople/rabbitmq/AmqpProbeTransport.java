@@ -7,6 +7,7 @@ import com.rabbitmq.client.amqp.ConsumerBuilder;
 import com.rabbitmq.client.amqp.Management;
 import com.rabbitmq.client.amqp.Message;
 import com.rabbitmq.client.amqp.Publisher;
+import com.rabbitmq.client.amqp.Resource;
 import be.amazingpeople.core.api.Endpoint;
 import be.amazingpeople.core.api.ProbeMarker;
 import be.amazingpeople.core.spi.InboundSink;
@@ -30,6 +31,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,7 +56,9 @@ public final class AmqpProbeTransport implements ProbeTransport {
   private final Publisher publisher;
   private final ExecutorService publishing;
   private final Set<String> declared = ConcurrentHashMap.newKeySet();
-  private final Map<String, ProbeLane> waitingToConsume = new ConcurrentHashMap<>();
+  private final Map<String, Runnable> waitingToConsume = new ConcurrentHashMap<>();
+  private final ReentrantLock opening = new ReentrantLock();
+  private volatile boolean closed;
   private final List<Consumer> consumers = new CopyOnWriteArrayList<>();
   private volatile @Nullable InboundSink sink;
 
@@ -79,36 +83,72 @@ public final class AmqpProbeTransport implements ProbeTransport {
   @Override
   public void open(List<ProbeLane> lanes, InboundSink sink) {
     this.sink = sink;
-    management.queue(reply).type(Management.QueueType.CLASSIC).exclusive(true).autoDelete(true)
-        .declare();
-    consumers.add(connection.consumerBuilder().queue(reply).messageHandler(this::handle).build());
+    openReplyQueue();
     for (ProbeLane lane : lanes) {
       if (lane.libraryConsumes()) {
-        waitingToConsume.put(lane.address(), lane);
+        waitingToConsume.put(lane.address(), () -> openLane(lane));
       }
     }
     startWaitingConsumers();
   }
 
+  private void openReplyQueue() {
+    management.queue(reply).type(Management.QueueType.CLASSIC).exclusive(true).autoDelete(true)
+        .declare();
+    consumers.add(connection.consumerBuilder().queue(reply).messageHandler(this::handle)
+        .listeners(reopenWhenClosed(reply, this::openReplyQueue)).build());
+  }
+
+  private void openLane(ProbeLane lane) {
+    declare(lane);
+    consumers.add(consumer(lane));
+  }
+
   /**
-   * Lanes whose declaration failed (e.g. the business exchange is declared later by the app) are
-   * retried on every check, so a service heals without restart.
+   * The client recovers lost connections itself; a consumer that ends up CLOSED is gone for good,
+   * typically because its queue was deleted. The next check declares and consumes it again (F-43).
+   */
+  private Resource.StateListener reopenWhenClosed(String address, Runnable opener) {
+    return context -> {
+      if (context.currentState() == Resource.State.CLOSED && !closed) {
+        consumers.remove(context.resource());
+        declared.remove(address);
+        waitingToConsume.put(address, opener);
+      }
+    };
+  }
+
+  /**
+   * Lanes whose declaration failed (e.g. the business exchange is declared later by the app) or
+   * whose consumer was closed are retried on every check, so a service heals without restart.
    */
   private void startWaitingConsumers() {
-    for (ProbeLane lane : waitingToConsume.values()) {
-      try {
-        declare(lane);
-        consumers.add(consumer(lane));
-        waitingToConsume.remove(lane.address());
-      } catch (AmqpException e) {
-        LOG.warn("pulse lane {} not ready yet: {}", lane.address(), e.getMessage());
+    if (waitingToConsume.isEmpty()) {
+      return;
+    }
+    opening.lock(); // concurrent checks must not open one lane twice
+    try {
+      for (String address : List.copyOf(waitingToConsume.keySet())) {
+        Runnable opener = waitingToConsume.remove(address);
+        if (opener == null) {
+          continue;
+        }
+        try {
+          opener.run();
+        } catch (AmqpException e) {
+          waitingToConsume.put(address, opener);
+          LOG.warn("pulse lane {} not ready yet: {}", address, e.getMessage());
+        }
       }
+    } finally {
+      opening.unlock();
     }
   }
 
   private Consumer consumer(ProbeLane lane) {
     ConsumerBuilder builder =
-        connection.consumerBuilder().queue(lane.address()).messageHandler(this::handle);
+        connection.consumerBuilder().queue(lane.address()).messageHandler(this::handle)
+            .listeners(reopenWhenClosed(lane.address(), () -> openLane(lane)));
     if (lane.endpoint().kind() == Endpoint.Kind.STREAM) {
       ConsumerBuilder.StreamOptions stream =
           builder.stream().offset(ConsumerBuilder.StreamOffsetSpecification.NEXT);
@@ -159,9 +199,21 @@ public final class AmqpProbeTransport implements ProbeTransport {
 
   @Override
   public void verify(Endpoint endpoint) throws TransportException {
+    inspect(endpoint);
+  }
+
+  @Override
+  public void verifyConsumed(Endpoint endpoint) throws TransportException {
+    int attached = inspect(endpoint).consumerCount();
+    if (endpoint.kind() == Endpoint.Kind.QUEUE && attached == 0) {
+      throw new TransportException("queue '" + endpoint.name() + "' has no consumer");
+    }
+  }
+
+  private Management.QueueInfo inspect(Endpoint endpoint) throws TransportException {
     startWaitingConsumers();
     try {
-      management.queueInfo(endpoint.name());
+      return management.queueInfo(endpoint.name());
     } catch (AmqpException.AmqpEntityDoesNotExistException e) {
       throw new TransportException(kind(endpoint) + " '" + endpoint.name() + "' not found", e);
     } catch (AmqpException e) {
@@ -189,7 +241,12 @@ public final class AmqpProbeTransport implements ProbeTransport {
         exchange != null && key != null
             ? message.toAddress().exchange(exchange).key(key).message()
             : message.toAddress().queue(lane.address()).message();
-    send(addressed, lane.address());
+    try {
+      send(addressed, lane.address());
+    } catch (TransportException e) {
+      declared.remove(lane.address()); // the lane may have been deleted: declare it again next time
+      throw e;
+    }
   }
 
   @Override
@@ -252,6 +309,7 @@ public final class AmqpProbeTransport implements ProbeTransport {
 
   @Override
   public void close() {
+    closed = true;
     publishing.shutdownNow(); // frees a publish stuck in the client
     for (AutoCloseable c : consumers) {
       quietly(c);

@@ -34,9 +34,18 @@
 
 **A functional heartbeat for RabbitMQ 4 messaging topologies** — queues and streams, AMQP 1.0, Spring Boot 4.
 
-Spring Boot tells you the broker is reachable. bunny-hop tells you whether a message published by
-`orders` still reaches `shipping` through `orders.x → payments.q → payments → shipping.s` **right now**,
-and if not, **which hop broke** — without a single probe reaching business code.
+Spring Boot tells you the broker is reachable. bunny-hop sends probes along
+`orders → payments.q → payments → shipping.s → shipping` **right now** and tells you **which hop broke**,
+without a single probe reaching business code. How much an UP proves depends on the lane, and the verdict
+says what it did not prove:
+
+| | SHADOW (default) | IN_BAND |
+|---|---|---|
+| services alive, broker accepts and delivers | yes | yes |
+| business queue exists and has a consumer | yes | yes |
+| exchange routes to the business queue | **no** | yes |
+| the business consumer is making progress | **no** | yes (queues) |
+| the business *stream* reader is alive | **no** | **no** |
 
 ```
 GET /actuator/pulse
@@ -48,7 +57,7 @@ GET /actuator/pulse
 1. Every service loads the same **topology** (`pulse.routes`): routes of hops, each hop = endpoint + consuming service + lane.
 2. The origin sends a small **HMAC-signed probe** (TTL = timeout). Each hop's service sends a **receipt** to the origin and forwards the probe.
 3. Last receipt in time → **UP**; slow → **DEGRADED**; missing → suspect, then **DOWN** with the furthest hop named.
-4. Lanes: **SHADOW** (dedicated `pulse.shadow.*` queue/stream on the same exchange — zero contact with business) or **IN_BAND** (through the business queue with a guard, or the business stream with server-side filters).
+4. Lanes: **SHADOW** (dedicated `pulse.shadow.*` queue/stream next to the business one, which is only inspected) or **IN_BAND** (through the business queue with a guard, or the business stream with server-side filters).
 5. Runs at **startup** (LOCAL self-loops, fail-fast/readiness), **periodically** (jittered), and **on demand** (`POST /actuator/pulse`).
 
 ## Use it
@@ -102,10 +111,10 @@ See [ADR-0012](docs/adr/0012-ci-matrix.md) and [supply chain](docs/supply-chain.
 ## Evidence (this build)
 | Gate | Result |
 |---|---|
-| Tests | 310 green (`mvn clean install -Pit`, 3 min 08 s) incl. 160 chaos property runs, 10 broker ITs, 4 cluster ITs, 5 broker chaos experiments, 1 Chaos Monkey experiment |
+| Tests | 432 green (`mvn clean install -Pit`, 4 min 21 s) incl. 200 chaos property runs, 11 broker ITs, 4 cluster ITs, 4 business-path experiments, 5 broker chaos experiments, 1 Chaos Monkey experiment |
 | TLA+ | 231,307 distinct states; all invariants + liveness hold; 3/3 mutants caught |
-| PIT (core) | 98.6 % (289/293; 4 equivalent mutants documented) |
-| JaCoCo | core 98.3 % lines / 100 % branches · testkit 97.2/90.4 · rabbitmq 90.5/82.5 · starter 88.2/81.7 |
+| PIT (core) | 98.5 % (319/324) |
+| JaCoCo | core 98.6 % lines / 100 % branches · testkit 98.0/91.7 · rabbitmq 88.9/81.0 · starter 89.0/83.3 |
 | SpotBugs | 0 (max effort, low threshold) in every module |
 | ArchUnit | 8 rules, incl. a fixture proving the rules bite |
 

@@ -8,7 +8,7 @@ import be.amazingpeople.core.spi.ProbeLane.Mode;
 import org.junit.jupiter.api.Test;
 
 class ProbeLaneTest {
-  static final Endpoint ROUTED = Endpoint.queue("pay.q").via("orders.x", "order.created", ExchangeType.TOPIC);
+  static final Endpoint ROUTED = Endpoint.queue("pay.q").via("orders.x", "order.created", ExchangeType.DIRECT);
   static final Endpoint PLAIN = Endpoint.queue("pay.q");
 
   @Test
@@ -18,6 +18,27 @@ class ProbeLaneTest {
     assertThat(lane.exchange()).isEqualTo("orders.x");
     assertThat(lane.routingKey()).isEqualTo("pulse.shadow.pay.q");
     assertThat(lane.libraryConsumes()).isTrue();
+  }
+
+  /**
+   * F-42: a business queue bound with "#" on a topic exchange receives every key, and fanout and
+   * headers exchanges ignore keys. Only a direct exchange can carry a probe without copying it.
+   */
+  @Test
+  void onlyDirectExchangesCarryProbesOutsideTheBusinessLane() {
+    for (ExchangeType type : ExchangeType.values()) {
+      if (type == ExchangeType.DEFAULT) {
+        continue;
+      }
+      Endpoint e = Endpoint.queue("pay.q").via("orders.x", "k", type);
+      boolean direct = type == ExchangeType.DIRECT;
+      for (Mode mode : new Mode[] {Mode.SHADOW, Mode.LOCAL}) {
+        ProbeLane lane = new ProbeLane(e, mode, "payments");
+        assertThat(lane.exchange()).as(type + " " + mode).isEqualTo(direct ? "orders.x" : null);
+        assertThat(lane.routingKey()).as(type + " " + mode).isEqualTo(direct ? lane.address() : null);
+      }
+      assertThat(new ProbeLane(e, Mode.IN_BAND, "payments").exchange()).isEqualTo("orders.x");
+    }
   }
 
   @Test

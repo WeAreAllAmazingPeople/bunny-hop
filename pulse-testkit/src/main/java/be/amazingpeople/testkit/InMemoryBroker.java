@@ -115,7 +115,7 @@ public final class InMemoryBroker implements AutoCloseable {
 
   private void deliverToBusiness(String queue, Map<String, String> properties) {
     InBandGuard guard = business.get(queue);
-    if (guard == null) {
+    if (guard == null || chaos.isUnconsumed(queue)) {
       return; // no consumer yet: a real queue would hold it; for tests, dropping is enough
     }
     if (guard.intercept(properties)) {
@@ -213,9 +213,17 @@ public final class InMemoryBroker implements AutoCloseable {
     }
 
     @Override
+    public void verifyConsumed(Endpoint endpoint) throws TransportException {
+      verify(endpoint);
+      if (endpoint.kind() == Endpoint.Kind.QUEUE && chaos.isUnconsumed(endpoint.name())) {
+        throw new TransportException("queue '" + endpoint.name() + "' has no consumer");
+      }
+    }
+
+    @Override
     public void publish(ProbeLane lane, WireMessage message, Duration ttl)
         throws TransportException {
-      if (chaos.rejects(lane.address())) {
+      if (chaos.rejects(lane.address()) || chaos.isMissing(lane.address())) {
         throw new TransportException("publish to '" + lane.address() + "' rejected");
       }
       route(lane, lane.address(), message);

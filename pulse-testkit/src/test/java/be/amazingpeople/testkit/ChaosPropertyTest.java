@@ -135,6 +135,24 @@ class ChaosPropertyTest {
     }
   }
 
+  /** F-41: "no false UP" used to look only at the probe's own path, never at the business path. */
+  @ParameterizedTest(name = "seed {0}")
+  @MethodSource("seeds")
+  void neverUpWhenTheBusinessPathIsBrokenOnAnyLane(long seed) {
+    try (World w = World.random(seed, KEY)) {
+      String broken = w.endpoints().get(w.random().nextInt(w.endpoints().size()));
+      if (broken.endsWith(".q") && w.random().nextBoolean()) {
+        w.broker().chaos().withoutBusinessConsumer(broken);
+      } else {
+        w.broker().chaos().missing(broken);
+      }
+      assertThat(w.origin().check(R).status()).as("seed %d, %s", seed, broken)
+          .isNotEqualTo(Status.UP);
+      w.broker().chaos().heal();
+      assertThat(w.origin().check(R).status()).as("seed %d healed", seed).isEqualTo(Status.UP);
+    }
+  }
+
   @ParameterizedTest(name = "seed {0}")
   @MethodSource("seeds")
   void relaysWithTheWrongKeyCanNeverMakeARouteUp(long seed) {

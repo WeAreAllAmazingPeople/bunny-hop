@@ -34,10 +34,12 @@ and turns them into a health verdict that says *whether* a route works and *wher
 
 ### FR-2 Startup check (depth = LOCAL)
 * FR-2.1 At startup each service probes every endpoint it touches (publishes to or consumes
-  from) with a **self-loop probe** on the shadow lane: connect → declare/verify → publish
+  from) with a **self-loop probe** on its own `pulse.local.*` lane: connect → declare/verify → publish
   (confirmed) → consume → verify signature.
 * FR-2.2 Each in-band endpoint this service consumes must have a registered **probe guard**
   on its business consumer, or the check fails with `IN_BAND_UNGUARDED`.
+* FR-2.4 A queue this service consumes must have a business consumer attached, or its LOCAL check
+  fails with "has no consumer" (F-41).
 * FR-2.3 Outcome is configurable: `fail-fast` (application refuses to start) or
   `readiness` (starts, readiness = `REFUSING_TRAFFIC` until the check passes).
   Downstream services being absent never fails the startup check.
@@ -61,9 +63,14 @@ and turns them into a health verdict that says *whether* a route works and *wher
     non-destructive, so no business message is taken). Business consumers exclude probes
     with the provided server-side filter and/or the guard.
 * FR-4.5 SHADOW rules: probe endpoint `pulse.shadow.<endpoint>` (queue or stream of the same
-  kind). If the business endpoint is fed by a direct/topic exchange, the shadow queue is bound
-  to the same exchange with reserved routing key `pulse.shadow.<endpoint>` so the exchange is
-  exercised too. Fanout/headers exchanges are never used for shadow probes (they would leak).
+  kind). Only a **direct** exchange carries shadow and local probes, with the reserved routing key
+  `pulse.shadow.<endpoint>`. On a topic exchange a `#` binding would copy them into business queues,
+  so there they go straight to the probe queue (F-42). Shadow is refused on fanout/headers.
+* FR-4.6 A shadow hop sends its receipt only if the business queue exists and has a consumer. An UP
+  verdict lists what it did not prove: the routing of exchange-fed shadow hops, and the business
+  readers of streams (F-41, ADR-0016).
+* FR-4.7 Relaying never runs on the thread that delivered the probe, which may belong to a business
+  consumer (F-45).
 
 ### FR-5 On-demand check
 * FR-5.1 `Pulse#check(depth)` / `Pulse#checkRoute(id)` Java API.

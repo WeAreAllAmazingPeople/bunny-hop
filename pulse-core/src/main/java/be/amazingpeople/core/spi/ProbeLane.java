@@ -1,6 +1,7 @@
 package be.amazingpeople.core.spi;
 
 import be.amazingpeople.core.api.Endpoint;
+import be.amazingpeople.core.api.ExchangeType;
 import be.amazingpeople.core.api.Names;
 import org.jspecify.annotations.Nullable;
 
@@ -36,14 +37,20 @@ public record ProbeLane(Endpoint endpoint, Mode mode, String owner) {
     };
   }
 
-  /** Exchange to publish to, or {@code null} to publish straight to {@link #address()}. */
+  /**
+   * Exchange to publish to, or {@code null} to publish straight to {@link #address()}. Outside the
+   * business lane only a direct exchange qualifies: a {@code #} binding on a topic exchange matches
+   * the reserved key too, and fanout and headers exchanges ignore keys, so any of those would copy
+   * the probe into business queues (F-42).
+   */
   public @Nullable String exchange() {
-    return endpoint.exchange();
+    return mode == Mode.IN_BAND || endpoint.exchangeType() == ExchangeType.DIRECT
+        ? endpoint.exchange() : null;
   }
 
   /** Routing key when publishing through {@link #exchange()}. */
   public @Nullable String routingKey() {
-    if (endpoint.exchange() == null) {
+    if (exchange() == null) {
       return null;
     }
     return mode == Mode.IN_BAND ? endpoint.routingKey() : address();

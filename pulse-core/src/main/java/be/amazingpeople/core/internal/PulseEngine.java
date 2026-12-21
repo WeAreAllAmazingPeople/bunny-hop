@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -48,6 +50,7 @@ public final class PulseEngine implements Pulse {
   private final InstantSource clock;
   private final Supplier<UUID> ids;
   private final PulseListener listener;
+  private final Executor executor;
   private final ProbeTracker tracker = new ProbeTracker();
   private final SeenSet relayed = new SeenSet(4096);
 
@@ -57,6 +60,7 @@ public final class PulseEngine implements Pulse {
   private final Map<RouteId, Path> owned = new LinkedHashMap<>();
   private final Map<RouteId, String> originOf = new HashMap<>();
   private final Set<String> inBandQueues = new LinkedHashSet<>();
+  private final Set<String> consumedHere = new HashSet<>();
   private final Set<String> guarded = ConcurrentHashMap.newKeySet();
   private final Map<RouteId, RouteHealth> health = new ConcurrentHashMap<>();
   private final Map<RouteId, CompletableFuture<RouteHealth>> inFlight = new ConcurrentHashMap<>();
@@ -70,7 +74,9 @@ public final class PulseEngine implements Pulse {
       Duration localTimeout,
       InstantSource clock,
       Supplier<UUID> ids,
-      PulseListener listener) {
+      PulseListener listener,
+      Executor executor) {
+    this.executor = executor;
     this.self = self;
     this.transport = transport;
     this.codec = codec;
@@ -92,6 +98,7 @@ public final class PulseEngine implements Pulse {
       relayable.put(local.id(), local);
       originOf.put(local.id(), self);
     }
+    topology.hopsConsumedBy(self).forEach(h -> consumedHere.add(h.endpoint().name()));
     topology.inBandQueuesConsumedBy(self).forEach(e -> inBandQueues.add(e.name()));
   }
 
@@ -143,7 +150,10 @@ public final class PulseEngine implements Pulse {
     return HealthReport.of(all, clock.instant());
   }
 
-  /** At most one probe per path in flight (FR-3.2); concurrent callers share it. */
+  /**
+   * At most one probe per path in flight (FR-3.2); concurrent callers share it. Every path runs as
+   * its own task, so blocked paths cost one timeout together, not one each (F-45).
+   */
   private CompletableFuture<RouteHealth> launch(Path path) {
     CompletableFuture<RouteHealth> mine = new CompletableFuture<>();
     CompletableFuture<RouteHealth> running = inFlight.putIfAbsent(path.id(), mine);
@@ -151,13 +161,15 @@ public final class PulseEngine implements Pulse {
       return running;
     }
     // tracker futures only ever complete normally (success or expiry), never exceptionally
-    probe(path)
-        .thenAccept(
-            outcome -> {
-              RouteHealth verdict = record(path, outcome);
-              inFlight.remove(path.id(), mine);
-              mine.complete(verdict);
-            });
+    executor.execute(
+        () ->
+            probe(path)
+                .thenAccept(
+                    outcome -> {
+                      RouteHealth verdict = record(path, outcome);
+                      inFlight.remove(path.id(), mine);
+                      mine.complete(verdict);
+                    }));
     return mine;
   }
 
@@ -169,8 +181,12 @@ public final class PulseEngine implements Pulse {
             new ProbeOutcome.Failure(FailureReason.IN_BAND_UNGUARDED, -1, endpoint.name()));
       }
       try {
-        transport.verify(endpoint);
-      } catch (TransportException e) {
+        if (consumedHere.contains(endpoint.name())) {
+          transport.verifyConsumed(endpoint);
+        } else {
+          transport.verify(endpoint);
+        }
+      } catch (TransportException | RuntimeException e) { // whatever it is, the check must end (F-44)
         return CompletableFuture.completedFuture(
             new ProbeOutcome.Failure(FailureReason.ENDPOINT_UNAVAILABLE, -1, message(e)));
       }
@@ -181,7 +197,7 @@ public final class PulseEngine implements Pulse {
     try {
       transport.publish(path.lanes().get(0), codec.encode(probe), path.timeout());
       listener.probeSent(path.id());
-    } catch (TransportException e) {
+    } catch (TransportException | RuntimeException e) {
       tracker.expire(probe.id(), FailureReason.PUBLISH_FAILED, message(e));
       return outcome;
     }
@@ -195,6 +211,9 @@ public final class PulseEngine implements Pulse {
     RouteHealth previous = health.getOrDefault(path.id(), RouteHealth.unknown(path.id()));
     RouteHealth after =
         policy.next(previous, describe(path, outcome), path.slo(), clock.instant());
+    if (after.failedAtHop() == RouteHealth.NO_FAILED_HOP) {
+      after = after.withDetail(after.detail() + path.notProven());
+    }
     health.put(path.id(), after);
     if (previous.status() != after.status()) {
       listener.verdictChanged(previous, after);
@@ -227,8 +246,8 @@ public final class PulseEngine implements Pulse {
     return new ProbeOutcome.Failure(f.reason(), f.furthestHop(), detail);
   }
 
-  private static String message(TransportException e) {
-    return String.valueOf(e.getMessage()); // TransportException always carries a message
+  private static String message(Exception e) {
+    return e instanceof TransportException ? String.valueOf(e.getMessage()) : e.toString();
   }
 
   // ---------------------------------------------------------------- inbound
@@ -267,7 +286,8 @@ public final class PulseEngine implements Pulse {
           listener.rejected("RECEIPT_" + result.name());
         }
       }
-      case Decoded.Valid v -> relay(v.envelope());
+      // Relaying waits for the broker; the calling thread may be a business consumer's (F-45).
+      case Decoded.Valid v -> executor.execute(() -> relay(v.envelope()));
     }
   }
 
@@ -285,16 +305,26 @@ public final class PulseEngine implements Pulse {
       listener.rejected("DUPLICATE");
       return;
     }
+    ProbeLane lane = path.lanes().get(probe.hop());
+    if (lane.mode() == ProbeLane.Mode.SHADOW) {
+      // The probe came through next to the business queue; vouch only for a hop that works (F-41).
+      try {
+        transport.verifyConsumed(lane.endpoint());
+      } catch (TransportException | RuntimeException e) {
+        listener.rejected("BUSINESS_PATH_BROKEN");
+        return;
+      }
+    }
     try {
       transport.reply(probe.replyTo(), codec.encode(probe.receipt()));
-    } catch (TransportException e) {
+    } catch (TransportException | RuntimeException e) {
       listener.rejected("RECEIPT_FAILED");
     }
     if (probe.hop() < path.lastHop()) {
       try {
         transport.publish(
             path.lanes().get(probe.hop() + 1), codec.encode(probe.forward()), path.timeout());
-      } catch (TransportException e) {
+      } catch (TransportException | RuntimeException e) {
         listener.rejected("FORWARD_FAILED");
       }
     }

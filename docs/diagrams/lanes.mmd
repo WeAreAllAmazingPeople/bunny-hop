@@ -1,7 +1,7 @@
 flowchart TB
   subgraph shadow["SHADOW lane (default)"]
     x1["business exchange"] -- "business key" --> bq1["business queue"] --> bc1["business consumer"]
-    x1 -- "pulse.shadow.&lt;endpoint&gt;" --> sq["pulse.shadow.&lt;endpoint&gt;"] --> pr1["pulse relay"]
+    x1 -- "direct exchange only: pulse.shadow.&lt;endpoint&gt;" --> sq["pulse.shadow.&lt;endpoint&gt;"] --> pr1["pulse relay"]
   end
   subgraph inband_q["IN_BAND queue"]
     bq2["business queue"] --> g["InBandGuard"]

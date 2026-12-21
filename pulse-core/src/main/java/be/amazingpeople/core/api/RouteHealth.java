@@ -19,6 +19,11 @@ public record RouteHealth(
 
   public static final int NO_FAILED_HOP = -1;
 
+  public RouteHealth withDetail(String detail) {
+    return new RouteHealth(
+        route, status, consecutiveFailures, latency, detail, checkedAt, failedAtHop);
+  }
+
   public static RouteHealth unknown(RouteId route) {
     return new RouteHealth(route, Status.UNKNOWN, 0, null, "not checked yet", null, NO_FAILED_HOP);
   }

@@ -71,6 +71,7 @@ class PulseEngineTest {
             .signingKey(key)
             .failureThreshold(2)
             .localTimeout(Duration.ofMillis(300))
+            .executor(Runnable::run)
             .listener(
                 new PulseListener() {
                   @Override
@@ -186,13 +187,66 @@ class PulseEngineTest {
           .hasMessageContaining("unknown");
     }
 
+    /** F-41: this test used to assert UP here, which wrote the false green into the suite. */
     @Test
-    void routeChecksProveThePathByProbingAndDoNotNeedEndpointInspection() {
+    void aShadowRouteIsNotUpWhenTheBusinessQueueIsGone() {
       Pulse orders = service("orders");
       service("payments");
       service("shipping");
-      broker.missing.add("payments.q"); // inspection would fail; the probe still gets through
+      broker.missing.add("payments.q");
+      RouteHealth h = orders.check(ORDER_FLOW);
+      assertThat(h.status()).isNotEqualTo(Status.UP);
+      assertThat(h.detail()).contains("hop 0 (payments.q -> payments)");
+      assertThat(broker.published).containsExactly("pulse.shadow.payments.q"); // not forwarded
+      assertThat(events).contains("payments:rejected:BUSINESS_PATH_BROKEN");
+    }
+
+    @Test
+    void aShadowRouteIsNotUpWhenTheBusinessConsumerIsGone() {
+      Pulse orders = service("orders");
+      service("payments");
+      service("shipping");
+      broker.withoutConsumer.add("payments.q");
+      assertThat(orders.check(ORDER_FLOW).status()).isNotEqualTo(Status.UP);
+      broker.withoutConsumer.clear();
       assertThat(orders.check(ORDER_FLOW).status()).isEqualTo(Status.UP);
+    }
+
+    @Test
+    void upSaysWhatItDidNotProve() {
+      Pulse orders = service("orders");
+      service("payments");
+      service("shipping");
+      assertThat(orders.check(ORDER_FLOW).detail())
+          .startsWith("ok in ")
+          .endsWith("; not proven: routing orders.x -> payments.q, business reader of shipping.s");
+      Pulse payments = started.get(1);
+      guardedLedgerConsumer(service("ledger"));
+      assertThat(payments.check(BILLING).detail()).doesNotContain("not proven"); // in-band queue
+    }
+
+    @Test
+    void onlyASuccessfulRouteCheckListsWhatItDidNotProve() {
+      Pulse payments = service("payments");
+      broker.rejecting.add("pulse.shadow.payments.q");
+      String failed = service("orders").check(ORDER_FLOW).detail();
+      assertThat(failed).doesNotContain("not proven")
+          .endsWith("publish to pulse.shadow.payments.q rejected (suspect 1/2)");
+      assertThat(failed).doesNotContain("TransportException");
+      assertThat(payments.check(Depth.LOCAL).route(new RouteId("pulse.local.shipping.s"))
+          .orElseThrow().detail()).startsWith("ok in ").doesNotContain("not proven");
+    }
+
+    @Test
+    void routingIsOnlyUnprovenWhereAShadowProbeSkipsAnExchange() {
+      Endpoint viaX = Endpoint.queue("q").via("x", "k", ExchangeType.DIRECT);
+      assertThat(notProven(Endpoint.queue("q"), Lane.SHADOW)).isEmpty();
+      assertThat(notProven(viaX, Lane.IN_BAND)).isEmpty();
+      assertThat(notProven(viaX, Lane.SHADOW)).isEqualTo("; not proven: routing x -> q");
+    }
+
+    private static String notProven(Endpoint endpoint, Lane lane) {
+      return Path.of(Route.named("r").from("a").to(endpoint, "b", lane).build()).notProven();
     }
 
     @Test
@@ -217,10 +271,12 @@ class PulseEngineTest {
         @Override public void relayed(RouteId route, int hop) { seen.add("relayed:" + route + ":" + hop); }
       };
       Pulse orders = PulseBuilder.forService("orders").topology(TOPOLOGY)
-          .transport(broker.transportFor("orders")).signingKey(KEY).listener(recorder).build();
+          .transport(broker.transportFor("orders")).signingKey(KEY).listener(recorder)
+          .executor(Runnable::run).build();
       started.add(orders);
       started.add(PulseBuilder.forService("payments").topology(TOPOLOGY)
-          .transport(broker.transportFor("payments")).signingKey(KEY).listener(recorder).build());
+          .transport(broker.transportFor("payments")).signingKey(KEY).listener(recorder)
+          .executor(Runnable::run).build());
       service("shipping");
       orders.check(ORDER_FLOW);
       assertThat(seen).containsExactlyInAnyOrder("sent:order-flow", "relayed:order-flow:0",
@@ -237,10 +293,12 @@ class PulseEngineTest {
         @Override public void rejected(String reason) { throw new IllegalStateException("boom"); }
       };
       Pulse orders = PulseBuilder.forService("orders").topology(TOPOLOGY)
-          .transport(broker.transportFor("orders")).signingKey(KEY).listener(broken).build();
+          .transport(broker.transportFor("orders")).signingKey(KEY).listener(broken)
+          .executor(Runnable::run).build();
       started.add(orders);
       started.add(PulseBuilder.forService("payments").topology(TOPOLOGY)
-          .transport(broker.transportFor("payments")).signingKey(KEY).listener(broken).build());
+          .transport(broker.transportFor("payments")).signingKey(KEY).listener(broken)
+          .executor(Runnable::run).build());
       service("shipping");
       assertThat(orders.check(ORDER_FLOW).status()).isEqualTo(Status.UP);
       broker.sink("pulse.shadow.payments.q").accept(new WireMessage(Map.of("x", "y")));
@@ -319,6 +377,19 @@ class PulseEngineTest {
       RouteHealth h = report.route(new RouteId("pulse.local.shipping.s")).orElseThrow();
       assertThat(h.status()).isEqualTo(Status.DEGRADED);
       assertThat(h.detail()).contains("shipping.s").contains("not found");
+    }
+
+    @Test
+    void aConsumedQueueWithoutConsumerFailsTheLocalCheckOfItsConsumerOnly() {
+      Pulse orders = service("orders");
+      Pulse payments = service("payments");
+      broker.withoutConsumer.add("payments.q");
+      RouteHealth h = payments.check(Depth.LOCAL).route(new RouteId("pulse.local.payments.q"))
+          .orElseThrow();
+      assertThat(h.status()).isEqualTo(Status.DEGRADED);
+      assertThat(h.detail()).contains("payments.q").contains("no consumer");
+      // FR-2.3: a publisher does not fail because the downstream consumer is absent
+      assertThat(orders.check(Depth.LOCAL).status()).isEqualTo(Status.UP);
     }
 
     @Test
