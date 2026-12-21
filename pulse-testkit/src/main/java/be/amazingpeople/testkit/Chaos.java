@@ -12,6 +12,7 @@ public final class Chaos {
   private volatile Duration maxDelay = Duration.ZERO;
   private final Set<String> blackholes = ConcurrentHashMap.newKeySet();
   private final Set<String> rejecting = ConcurrentHashMap.newKeySet();
+  private final Set<String> unconsumed = ConcurrentHashMap.newKeySet();
   private final Set<String> missing = ConcurrentHashMap.newKeySet();
 
   Chaos() {}
@@ -59,6 +60,12 @@ public final class Chaos {
     return this;
   }
 
+  /** The business consumer of this queue is gone; the queue and its service are still there. */
+  public Chaos withoutBusinessConsumer(String queue) {
+    unconsumed.add(queue);
+    return this;
+  }
+
   /** Back to a perfect network. */
   public Chaos heal() {
     dropRate = 0;
@@ -67,6 +74,7 @@ public final class Chaos {
     blackholes.clear();
     rejecting.clear();
     missing.clear();
+    unconsumed.clear();
     return this;
   }
 
@@ -92,6 +100,10 @@ public final class Chaos {
 
   boolean isMissing(String endpoint) {
     return missing.contains(endpoint);
+  }
+
+  boolean isUnconsumed(String queue) {
+    return unconsumed.contains(queue);
   }
 
   private static double probability(double rate) {

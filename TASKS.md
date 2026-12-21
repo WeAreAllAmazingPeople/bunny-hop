@@ -28,6 +28,7 @@ guardrails green (`mvn verify`), TDD log entry, findings recorded.
 | T20 | `/actuator/pulsetopology/{format}` + golden diagrams from `application.yml` | starter, demo | docs never drift |
 | T21 | CycloneDX SBOM per module, aggregate, `/actuator/sbom` | all | ADR-0013 |
 | T22 | CI matrix JDK × Boot × RabbitMQ, mutation, TLA+, SBOM; Scorecard, CodeQL, Dependabot | .github | ADR-0012, ADR-0013 |
+| T23 | Truthful heartbeat: consumer check, admitted gaps, no topic leaks, self-healing lanes, no hangs | core, testkit, rabbitmq, demo | ADR-0016, FR-4.5 to FR-4.7 |
 
 ## Ideas for later (not planned)
 | Idea | Why | Priority |

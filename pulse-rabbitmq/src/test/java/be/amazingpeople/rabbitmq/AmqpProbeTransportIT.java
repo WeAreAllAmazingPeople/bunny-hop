@@ -91,6 +91,17 @@ class AmqpProbeTransportIT {
     return name;
   }
 
+  /** The business consumer a shadow hop vouches for; returns how many messages it has seen. */
+  java.util.concurrent.atomic.AtomicInteger businessConsumer(String queue) {
+    var seen = new java.util.concurrent.atomic.AtomicInteger();
+    closeMe.add(0, broker.connection("business").consumerBuilder().queue(queue)
+        .messageHandler((ctx, msg) -> {
+          seen.incrementAndGet();
+          ctx.accept();
+        }).build());
+    return seen;
+  }
+
   static Route.Builder route(String id) {
     return Route.named(RabbitBroker.unique(id).replace('.', '-')).timeout(TIMEOUT)
         .latencySlo(TIMEOUT);
@@ -107,10 +118,12 @@ class AmqpProbeTransportIT {
     Topology t = Topology.of(r);
     Pulse orders = start("orders", t);
     start("payments", t);
+    var business = businessConsumer(q);
 
     RouteHealth h = orders.check(r.id());
 
     assertThat(h.status()).as(h.detail()).isEqualTo(Status.UP);
+    assertThat(business.get()).as("business consumer untouched").isZero();
     assertThat(mgmt.queueInfo(q).messageCount()).as("business queue untouched").isZero();
   }
 
@@ -233,6 +246,7 @@ class AmqpProbeTransportIT {
     Pulse orders = start("orders", t);
     start("payments", t);
     Pulse shipping = start("shipping", t);
+    businessConsumer(q);
 
     assertThat(orders.check(r.id()).status()).isEqualTo(Status.UP);
 
@@ -242,6 +256,33 @@ class AmqpProbeTransportIT {
     assertThat(h.status()).isEqualTo(Status.DEGRADED);
     assertThat(h.detail()).contains("hop 1 (" + s + " -> shipping)")
         .contains("last receipt: hop 0 (" + q + " -> payments)");
+  }
+
+  /** F-41, F-43: no consumer is not UP; a deleted lane comes back on a later check. */
+  @Test
+  void aShadowHopNeedsABusinessConsumerAndItsDeletedLaneIsReopened() throws Exception {
+    String q = queue("payments.q", Management.QueueType.QUORUM);
+    Route r = route("flow").from("orders").to(Endpoint.queue(q), "payments", Lane.SHADOW)
+        .timeout(Duration.ofMillis(700)).latencySlo(Duration.ofMillis(700)).build();
+    Topology t = Topology.of(r);
+    Pulse orders = start("orders", t);
+    Pulse payments = start("payments", t);
+
+    assertThat(orders.check(r.id()).status()).isNotEqualTo(Status.UP);
+    assertThat(payments.check(Depth.LOCAL).routes().get(0).detail()).contains("has no consumer");
+    businessConsumer(q);
+    assertThat(orders.check(r.id()).status()).isEqualTo(Status.UP);
+
+    mgmt.queueDelete("pulse.shadow." + q);
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    Status last;
+    do {
+      Thread.sleep(100);
+      payments.check(Depth.LOCAL); // any check of the owning service reopens its lanes
+      last = orders.check(r.id()).status();
+    } while (last != Status.UP && System.nanoTime() < deadline);
+    assertThat(last).isEqualTo(Status.UP);
+    assertThat(mgmt.queueInfo("pulse.shadow." + q).consumerCount()).isOne();
   }
 
   @Test

@@ -11,6 +11,7 @@ import be.amazingpeople.core.spi.ProbeTransport;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -35,6 +36,7 @@ public final class PulseBuilder {
   private InstantSource clock = InstantSource.system();
   private Supplier<UUID> ids = UUID::randomUUID;
   private PulseListener listener = PulseListener.NONE;
+  private Executor executor = Thread::startVirtualThread;
 
   private PulseBuilder(String service) {
     this.service = Names.token(service, "service name");
@@ -85,6 +87,15 @@ public final class PulseBuilder {
     return this;
   }
 
+  /**
+   * Where checks and relays run; one virtual thread per task by default. They may block on the
+   * broker, so never pass an executor whose threads business consumers need.
+   */
+  public PulseBuilder executor(Executor executor) {
+    this.executor = executor;
+    return this;
+  }
+
   /** Creates the engine and opens its lanes. */
   public Pulse build() {
     ProbeTransport t = transport;
@@ -105,7 +116,8 @@ public final class PulseBuilder {
             localTimeout,
             clock,
             ids,
-            listener);
+            listener,
+            executor);
     engine.start();
     return engine;
   }

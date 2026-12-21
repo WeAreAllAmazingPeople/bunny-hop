@@ -23,3 +23,4 @@ compile failure because the production type does not exist yet, then an assertio
 | T20 actuator + golden | 6 compile errors; golden test red until files generated | 16 starter tests; golden diagrams in sync | — |
 | T21 SBOM | `DemoClusterIT` expected 200 from `/actuator/sbom/application`, got 404 | CycloneDX 1.6, 83 components served; aggregate 86 | — |
 | T22 CI | actionlint: `job` context in job-level env (F-23) | actionlint clean; every axis run locally (F-26) | — |
+| T23 truthful heartbeat (F-41..F-45) | 9 failing tests in core; the broker experiments of the review reproduced F-41, F-42 and F-43 on the old code | see README, Evidence | a test asserting the false UP replaced |

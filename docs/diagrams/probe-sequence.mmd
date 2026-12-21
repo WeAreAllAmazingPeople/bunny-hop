@@ -1,18 +1,17 @@
 sequenceDiagram
   autonumber
   participant O as orders (origin)
-  participant X as orders.x (topic)
   participant PQ as pulse.shadow.payments.q
   participant P as payments (relay)
   participant S as shipping.s (stream, in-band)
   participant SH as shipping (relay)
   participant R as pulse.reply.orders.{id}
-  O->>X: probe(hop 0) key pulse.shadow.payments.q, TTL = timeout, HMAC
-  X->>PQ: routed (reserved key never matches business bindings)
+  O->>PQ: probe(hop 0), TTL = timeout, HMAC (never through a topic exchange)
   PQ->>P: deliver
+  P->>P: business queue exists and has a consumer?
   P->>R: receipt(hop 0)
   P->>S: probe(hop 1) + x-stream-filter-value=pulse
   S->>SH: pulse's own reader (Bloom + property filter)
   SH->>R: receipt(hop 1) = last hop
-  R->>O: verdict UP · latencies on origin clock
+  R->>O: verdict UP · latencies on origin clock · not proven: routing orders.x → payments.q, reader of shipping.s
   Note over O: no receipt in time → "no receipt from hop 1 (shipping.s → shipping)<br/>last receipt: hop 0 (payments.q → payments)"

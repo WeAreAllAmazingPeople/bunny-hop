@@ -38,20 +38,19 @@ Rules enforced by ArchUnit: core is pure Java; `api` depends on nothing else; `s
 sequenceDiagram
   autonumber
   participant O as orders (origin)
-  participant X as orders.x (topic)
   participant PQ as pulse.shadow.payments.q
   participant P as payments (relay)
   participant S as shipping.s (stream, in-band)
   participant SH as shipping (relay)
   participant R as pulse.reply.orders.{id}
-  O->>X: probe(hop 0) key pulse.shadow.payments.q, TTL = timeout, HMAC
-  X->>PQ: routed (reserved key never matches business bindings)
+  O->>PQ: probe(hop 0), TTL = timeout, HMAC (never through a topic exchange)
   PQ->>P: deliver
+  P->>P: business queue exists and has a consumer?
   P->>R: receipt(hop 0)
   P->>S: probe(hop 1) + x-stream-filter-value=pulse
   S->>SH: pulse's own reader (Bloom + property filter)
   SH->>R: receipt(hop 1) = last hop
-  R->>O: verdict UP · latencies on origin clock
+  R->>O: verdict UP · latencies on origin clock · not proven: routing orders.x → payments.q, reader of shipping.s
   Note over O: no receipt in time → "no receipt from hop 1 (shipping.s → shipping)<br/>last receipt: hop 0 (payments.q → payments)"
 ```
 
@@ -61,7 +60,7 @@ sequenceDiagram
 flowchart TB
   subgraph shadow["SHADOW lane (default)"]
     x1["business exchange"] -- "business key" --> bq1["business queue"] --> bc1["business consumer"]
-    x1 -- "pulse.shadow.&lt;endpoint&gt;" --> sq["pulse.shadow.&lt;endpoint&gt;"] --> pr1["pulse relay"]
+    x1 -- "direct exchange only: pulse.shadow.&lt;endpoint&gt;" --> sq["pulse.shadow.&lt;endpoint&gt;"] --> pr1["pulse relay"]
   end
   subgraph inband_q["IN_BAND queue"]
     bq2["business queue"] --> g["InBandGuard"]
@@ -118,7 +117,7 @@ flowchart LR
 | Invariant | TLA+ | Property test | Real broker |
 |---|---|---|---|
 | I-SAFE-1 no business contamination | `NoBusinessContamination` (+ mutant `Unguarded`) | `probesSeenByBusiness == 0` over 40 seeds | `AmqpProbeTransportIT`, `DemoClusterIT` ground truth |
-| I-SAFE-2/3 no false UP | `NoFalseUp` (+ mutants `AcceptStale`, `NoSignature`) | UP ⇒ ground-truth last-hop delivery; wrong-key relays never UP | forged receipts rejected (`Integrity` tests) |
+| I-SAFE-2/3 no false UP | `NoFalseUp` (+ mutants `AcceptStale`, `NoSignature`) | UP ⇒ ground-truth last-hop delivery; never UP with a business queue or its consumer gone; wrong-key relays never UP | forged receipts rejected (`Integrity` tests); `TruthfulHeartbeatIT` breaks the business path |
 | I-LIVE-1 eventually UP | `EventuallyUp` (per-message fairness, F-03) | duplicates + reordering → UP | recovery after connection drop / node restart |
 | I-LIVE-2 eventually DOWN | `EventuallyDown` | broken hop → DOWN and localised | dead service, deleted queue, memory alarm |
 
@@ -133,5 +132,8 @@ Generated samples (kept in sync with `application.yml` by a golden test):
 ![live topology](diagrams/topology-live.mermaid.png)
 
 ## 9. Known limits
-* Stream hops fan out by instance count (F-12). Shadow lanes cannot see a deleted *business* queue (F-17).
+* Stream hops fan out by instance count (F-12). 
+* The shadow lane sees a deleted business queue and a missing consumer, but not a missing *binding*, and
+  not whether the consumer makes progress. In-band proves all of it. No lane proves a business
+  *stream* reader. UP verdicts list these gaps (ADR-0016).
 * Key rotation needs a dual-key verifier (not built). AMQP 0-9-1 transport not built (SPI ready).
