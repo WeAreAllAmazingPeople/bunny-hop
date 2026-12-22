@@ -25,3 +25,8 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  - package-ecosystem: docker # the fuzzing base image, pinned by digest (ADR-0017)
+    directory: /.clusterfuzzlite
+    schedule:
+      interval: weekly
+      day: monday

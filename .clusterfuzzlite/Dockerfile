@@ -1,5 +1,5 @@
 # Builds the fuzz targets for ClusterFuzzLite (ADR-0017). Every download is checked by sha256.
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:latest@sha256:22ef037676ab73e0f72381cafc53adb872c49bc7f219c9c9ba2128b317740ecb
 
 # The base image has Java 17; pulse-core needs 21, to compile and to run (see build.sh).
 ENV JDK21 $SRC/jdk-21

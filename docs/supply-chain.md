@@ -13,11 +13,11 @@ Some checks can only be satisfied by repository settings or by people; those are
 | Contributors | organic | — |
 | Dangerous-Workflow | ready | no `pull_request_target`, no untrusted input in `run:` |
 | Dependency-Update-Tool | ready | `.github/dependabot.yml` (Maven + Actions, grouped) |
-| Fuzzing | 0/10, accepted for now | Scorecard v5.7 only detects OSS-Fuzz, ClusterFuzzLite, or fuzz functions in Go, Haskell, JS/TS, Erlang and C#. A Java fuzz test (Jazzer on `ProbeCodec.decode`) would harden the code but not show; ClusterFuzzLite would show, at the cost of a container-based fuzzing job: postponed, see "Ideas for later" in `TASKS.md` |
+| Fuzzing | ready | ClusterFuzzLite fuzzes `ProbeCodec.decode` for 2 minutes on PRs that touch `pulse-core`, and 10 minutes weekly ([ADR-0017](adr/0017-clusterfuzzlite.md)). Scorecard only checks that the setup *exists*, not what it finds or covers |
 | License | ready | `LICENSE` (PolyForm Noncommercial 1.0.0, code), `LICENSE-DOCS` (CC BY 4.0, docs), `NOTICE`; ADR-0014. Scorecard only checks that a licence file exists |
 | Maintained | organic | — |
 | Packaging | not yet | add a release workflow publishing to Maven Central |
-| Pinned-Dependencies | mostly | every action pinned by SHA; Maven wrapper pinned by SHA-256; TLA+ jar by SHA-256. Service images `rabbitmq:4.x` use tags so the matrix can follow patch releases |
+| Pinned-Dependencies | mostly | every action pinned by SHA; Maven wrapper pinned by SHA-256; TLA+ jar by SHA-256. Service images `rabbitmq:4.x` use tags so the matrix can follow patch releases. The fuzzing base image is pinned by digest, but the two ClusterFuzzLite actions run Google's images by tag (`:v1`), which pinning the action does not fix |
 | SAST | ready | CodeQL (security-and-quality): `ci.yml` calls `codeql.yml` after the cache warm-up on every push and PR; `codeql.yml` also runs weekly on its own (F-37). Plus Error Prone and SpotBugs |
 | Security-Policy | ready | `SECURITY.md` states plainly that issues will not be fixed, and links the private vulnerability reporting form (enabled) |
 | Signed-Releases | not yet | sign release artifacts and SBOMs (Sigstore) in the future release workflow |
