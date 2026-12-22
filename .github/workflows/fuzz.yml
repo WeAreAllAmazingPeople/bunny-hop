@@ -1,0 +1,52 @@
+# ClusterFuzzLite: fuzzes the code that reads untrusted probe messages (ADR-0017).
+# - pull requests that touch pulse-core or the fuzzing setup: 2 minutes
+# - weekly on main: 10 minutes; grows the corpus that later pull requests start from
+# Not part of ci-ok: a random find in an unrelated pull request must not block it.
+name: fuzz
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pulse-core/src/main/**'
+      - '.clusterfuzzlite/**'
+      - '.github/workflows/fuzz.yml'
+  schedule:
+    - cron: '11 2 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: fuzz pulse-core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download the corpus of earlier runs
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      # Both actions check out the code themselves and run the images they name by tag (":v1"):
+      # pinning the action does not pin those images.
+      - name: Build the fuzz targets
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: jvm
+          sanitizer: address
+          github-token: ${{ github.token }}
+      - name: Fuzz
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: jvm
+          sanitizer: address
+          mode: ${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }}
+          fuzz-seconds: ${{ github.event_name == 'pull_request' && 120 || 600 }}
+          github-token: ${{ github.token }}
