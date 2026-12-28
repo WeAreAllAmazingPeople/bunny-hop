@@ -40,7 +40,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <spring-boot.version>4.2.1</spring-boot.version>
-    <rabbitmq-amqp-client.version>1.7.0</rabbitmq-amqp-client.version>
+    <rabbitmq-amqp-client.version>1.8.0</rabbitmq-amqp-client.version>
     <jspecify.version>1.0.1</jspecify.version>
     <errorprone.version>2.54.0</errorprone.version>
     <nullaway.version>0.14.4</nullaway.version>
